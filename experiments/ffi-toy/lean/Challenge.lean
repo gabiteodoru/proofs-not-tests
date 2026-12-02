@@ -1,4 +1,5 @@
 import Toy.Spec
+import Toy.SpecChecks
 import Toy.Categorize
 
 /-!

@@ -96,6 +96,20 @@ It checks kernel declarations only. `@[export]`, `@[implemented_by]` and `@[exte
   - `timeout 60 prlimit --as=4000000000 lake env lean F.lean` fails at once with "failed to create thread: Resource temporarily unavailable", even with `-j1`. Lean reserves more than 4 GB of address space up front.
   - `--as=8000000000` works (machine: 11 GB of RAM under WSL).
   - `lake build` under `--as=8000000000` aborts with the same thread error: the cap applies to each process's address space, and `lake` starts many threads. Use `timeout` alone for builds, and the memory limit for single-file experiments.
+  - **Superseded Dec 2 (tenth session): don't use `prlimit` at all; use `timeout` alone.** In the ninth session a single-file run under `--as=8000000000` crashed at startup with the same thread error, and the user reports it never worked reliably in past sessions. See Dec 2 below for choosing the timeout.
 - **`List.IsInfix l₁ l₂` is defined as `∃ s t, s ++ l₁ ++ t = l₂`, and has a `Decidable` instance** (`List.instDecidableIsInfixOfDecidableEq`, needs `DecidableEq` on the elements). Notation: `l₁ <:+: l₂`.
   - Used in the toy's `Spec.lean` to define `IsSubstring` without a hand-written proof. It's declared with `abbrev` so that `decide (IsSubstring t s)` finds the library's instance; whether a plain `def` would also work wasn't tested.
   - Repeat: `#print List.IsInfix` and `#synth Decidable (['a'] <:+: ['b','a'])` in a file, run with `lean`.
+
+## Dec 2, 2026: `#guard` in an imported file, timing runs, stale imports
+
+Tested on a scratch copy of the toy (`lean/` copied to the scratchpad, with a `Toy/SpecChecks.lean` imported by `Challenge.lean`). Lean 4.36.0.
+
+- **A `#guard` in a file the challenge imports is evaluated when the challenge is built, and a failing one fails the build.** `lake build Challenge` with `#guard trim "  food  " = "WRONG"` in the imported file: "Expression `decide (trim "  food  " = "WRONG")` did not evaluate to `true`", "build failed", exit code 1. A passing `#guard` printed nothing.
+- **A `#guard` adds no declarations.** A script importing `Lean` and the file counted the constants whose module is `Toy.SpecChecks`: 0 with only a `#guard`; 1 (`guardTestControl`) after adding one `def`, as a control. So a `#guard` can't change what any statement means; its only effect on a verdict is to make a build fail.
+  - Repeat: in a file importing `Lean` and the module, `#eval` in `CoreM`: `env.getModuleIdx? `Mod`, then filter `env.constants.map₁.toList` by `env.getModuleIdxFor? c == some idx`.
+- **`control` is already a name in Lean's core library**, so `def control …` fails with "has already been declared". Use a distinctive name for scratch definitions.
+- **Time every run, with `timeout`, and print the exit code.** `timeout` prints nothing when it kills a process; the only sign is exit code 124. A run killed this way looked like a run that printed nothing.
+- **A cold `import Lean` takes over 10 s on this machine; warm, about 1–3 s.** After dropping the Linux page cache (`sync; echo 3 | sudo tee /proc/sys/vm/drop_caches`), the counting script was killed by `timeout 10` (exit 124), with only 0.04 s of CPU time: it was waiting for the disk, reading Lean's own `.olean` files. The run right after took 3.4 s; once fully warm, 1.3 s. The page cache is the kernel's, for all programs; it is not Lake's `.lake/build` cache, which dropping it doesn't touch.
+- **Timings with a warm cache:** `lake env lean Toy/Spec.lean` 0.3 s (3.8 s earlier the same day, probably partly cold); `lake build` of the toy with nothing to rebuild 0.5 s, after the `SpecChecks.lean` move 1.0 s. The user's rule: base timeouts on observed runtimes; 10 s for these runs. Scripts that import `Lean` may need more when the cache is cold.
+- **`lake env lean F.lean` doesn't rebuild F's imports.** After moving five `def`s out of `Toy/Spec.lean`, checking the file they moved to gave "`Toy.Spec.C2_reachable` has already been declared": it used the old compiled `Toy.Spec`. After `lake build`, the same check passed. Run `lake build` first when an imported file has changed.

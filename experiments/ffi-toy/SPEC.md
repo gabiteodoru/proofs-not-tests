@@ -93,12 +93,7 @@ Fact: every function that satisfies C2, C3 and C4 also satisfies C1. Reason: sup
 
 C1 is still stated and proved on its own, because it is the critical claim: an accept with a category that is not in `allowed` is the outcome an attacker would want. It uses only the terms "outcome", "accept" and `allowed`, and none of the Definitions section or of "valid", so a reader can check it in one line, and a mistake in C2–C4 or in the definitions they use cannot weaken it. Why critical claims are kept separate: `verified-auth-benchmark-handoff.md`, section 6, "Critical properties get their own short claim".
 
-**Non-vacuity.** A claim of the form "for every input with property P, …" says nothing if no input has property P. So the following are also to be proved in Lean, about the spec alone. Each says that one case of a claim can be reached:
-- for C2: some arguments are invalid;
-- for C3, accept and reject: some valid arguments have `declared` a string with `Normalize(declared)` non-empty, and in `allowed`; and some such arguments have it not in `allowed`;
-- for C4, accept and reject: some valid arguments have `declared` absent or `Normalize(declared)` empty, and `Guess(merchant)` in `allowed`; and some such arguments have it not in `allowed`.
-
-C1 needs no such statement: its only assumption is about the outcome. Each statement is proved by one example (a "witness"), which proves it completely.
+(Informative.) Statements that the cases of C2–C4 can be reached, so that those claims are not vacuously true, are also proved in Lean. They check this spec and are not part of it: `SPEC-NOTES.md`, "Non-vacuity".
 
 **What the claims do not cover.** C1–C4 are about the value that the Lean implementation returns. They say nothing about the following, which are covered, if at all, by other means:
 - the error kind and message text ("Error kinds and messages"): compared between the implementations by `difftest.py`;

@@ -1,6 +1,7 @@
 name = "Toy"
 version = "0.1.0"
 defaultTargets = ["Toy", "Challenge", "Solution"]
+leanOptions = { autoImplicit = false }  # an undeclared name in a signature is an error, not a new variable
 
 [[lean_lib]]
 name = "Toy"

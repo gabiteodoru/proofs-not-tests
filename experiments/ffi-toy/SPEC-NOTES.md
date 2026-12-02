@@ -39,6 +39,17 @@ The choices made in writing `SPEC.md`, each with its reason and the alternatives
 
 **Which claims to prove.** Recommended: C1–C4. Minimum: C1 and C2.
 
+## Non-vacuity
+
+Moved here from `SPEC.md` on Dec 2, 2026 (approved there Nov 28): these statements check the spec rather than being part of it. A weak or unread one leaves C1–C4's meaning unchanged and loses only an extra check, so reading them is optional. In Lean they are in `lean/Toy/SpecChecks.lean` (frozen, reading optional), with worked examples of the definitions.
+
+A claim of the form "for every input with property P, …" says nothing if no input has property P. So the following are also to be proved in Lean, about the spec alone. Each says that one case of a claim can be reached:
+- for C2: some arguments are invalid;
+- for C3, accept and reject: some valid arguments have `declared` a string with `Normalize(declared)` non-empty, and in `allowed`; and some such arguments have it not in `allowed`;
+- for C4, accept and reject: some valid arguments have `declared` absent or `Normalize(declared)` empty, and `Guess(merchant)` in `allowed`; and some such arguments have it not in `allowed`.
+
+C1 needs no such statement: its only assumption is about the outcome. Each statement is proved by one example (a "witness"), which proves it completely.
+
 ## Changes from the current behaviour
 
 Deliberate breaking changes, accepted because the toy has no users (a real migration would justify, measure and document each one):

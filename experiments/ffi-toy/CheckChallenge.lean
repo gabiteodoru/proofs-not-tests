@@ -1,6 +1,10 @@
 import Lean
 open Lean
 
+-- An undeclared name in a signature is an error, not a new variable. Set here
+-- because `lake env lean --run` doesn't apply `lean/lakefile.toml`'s `leanOptions`.
+set_option autoImplicit false
+
 /-!
 # Human-audited: checks on the challenge that `lake comparator` doesn't do
 

@@ -9,7 +9,7 @@
 - `expenses.py`: the all-Python original, a small expense-report CLI. It reads `sample.csv` and prints totals per category.
 - The Lean project, `lean/`, split by who writes each file and who reads it (why: `notes/audit-integrity.md`):
   - **Human-audited** (read by a person):
-    - `Toy/Spec.lean`: `SPEC.md`'s definitions and claims C1–C4 in Lean. Statements only: no proofs, no checks. Draft (Nov 27), not yet read line by line by the user (`SPEC.md` was, Nov 28).
+    - `Toy/Spec.lean`: `SPEC.md`'s definitions and claims C1–C4 in Lean. Statements only: no proofs, no checks. Read line by line by the user, Nov 30–Dec 2 (`SPEC.md` was read Nov 28).
     - `Challenge.lean`: the theorems to prove, each a claim from `Spec.lean` about `categorizeFFI`, with `sorry` as the proof. Only C1 so far; C2–C4 join when the implementation meets `SPEC.md`.
     - `comparator.json`: which theorems the comparator judges, and the permitted axioms (Lean's standard three).
     - `lakefile.toml`: three libraries: `Toy` (spec and implementation), `Challenge` and `Solution`.
@@ -17,8 +17,8 @@
     - `Toy/Categorize.lean`: the implementation. `categorize` rewritten in Lean, and `categorizeFFI`, the C-callable export, which is `categorize` itself with an `Array` in place of a `List`.
   - **Written by the agent, not read:**
     - `Solution.lean`: the proofs. The only agent-written file.
-  - **Optional, not audited:**
-    - `Toy/SpecExamples.lean`: worked examples of `Spec.lean`'s definitions (`#guard`s), to help a reader understand them. Not part of any verdict; nothing imports it and `audit.sh` ignores it. Run with `lake env lean Toy/SpecExamples.lean` from `lean/`.
+  - **Frozen, reading optional:**
+    - `Toy/SpecChecks.lean`: checks on `Spec.lean`: worked examples of its definitions (`#guard`s) and the non-vacuity statements (`SPEC-NOTES.md`, "Non-vacuity"). Reading it can lower the chance of a mistake in `Spec.lean`, but doesn't change what C1–C4 mean. `Challenge.lean` imports it, so a failing example fails the audit; `audit.sh`'s file check covers it.
 - `CheckChallenge.lean`: **human-audited.** The checks `lake comparator` doesn't do. It loads the compiled challenge as data and checks:
   - each theorem in `Challenge.lean` states exactly the intended term, built from literal names (so the implementation, which the challenge imports, can't change the statement through a macro or name shadowing);
   - `Categorize.lean` declares no syntax (macros, notation, parsers, elaborators);

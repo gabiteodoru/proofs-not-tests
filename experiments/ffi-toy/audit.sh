@@ -30,6 +30,7 @@ REL="$(git -C "$HERE" rev-parse --show-prefix)"     # this folder, relative to t
 AUDITED_FILES=(
   SPEC.md
   lean/Toy/Spec.lean
+  lean/Toy/SpecChecks.lean  # frozen, reading optional (the challenge imports it)
   lean/Toy/Categorize.lean
   lean/Toy.lean
   lean/Challenge.lean

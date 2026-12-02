@@ -6,11 +6,11 @@ A line-by-line translation of `../../SPEC.md` ("Definitions", "Behaviour",
 translates. This file imports nothing from the implementation or the proofs, so it
 depends only on Lean's core library.
 
-Statements only: definitions and claims, no proofs and no checks. Worked
-examples of the definitions, for comprehension only, are in `SpecExamples.lean`
-(not audited).
+Statements only: definitions and claims, no proofs and no checks. Checks on
+this spec (worked examples and the non-vacuity statements) are in
+`SpecChecks.lean` (frozen, reading optional).
 
-DRAFT, Nov 27, 2026: written for the user's audit. Connected to the implementation by
+Written Nov 27, 2026; read line by line by the user, Nov 30–Dec 2, 2026. Connected to the implementation by
 `../Challenge.lean`, which states C1 about `categorizeFFI` (C2–C4 not yet).
 -/
 
@@ -122,41 +122,5 @@ def C4 (f : CategorizeShape) : Prop :=
     (declared = none ∨ ∃ d, declared = some d ∧ normalize d = "") →
       (guess merchant ∈ allowed → f merchant declared allowed = .ok (guess merchant)) ∧
       (guess merchant ∉ allowed → IsReject (f merchant declared allowed))
-
-/-! ## Non-vacuity (SPEC.md, "Non-vacuity")
-
-A claim of the form "for every input with property P, …" says nothing if no
-input has property P. Each statement below says that some input has the
-property that one case of a claim assumes, so that case is not vacuously true.
-They are about the spec alone, not about any function. C1 needs none: its only
-assumption is about the function's output. -/
-
-/-- C2 is not vacuous: some input is invalid. -/
-def C2_reachable : Prop :=
-  ∃ merchant declared allowed, ¬ Valid merchant declared allowed
-
-/-- C3's accept case is not vacuous. -/
-def C3_accept_reachable : Prop :=
-  ∃ merchant d allowed,
-    Valid merchant (some d) allowed ∧ normalize d ≠ "" ∧ normalize d ∈ allowed
-
-/-- C3's reject case is not vacuous. -/
-def C3_reject_reachable : Prop :=
-  ∃ merchant d allowed,
-    Valid merchant (some d) allowed ∧ normalize d ≠ "" ∧ normalize d ∉ allowed
-
-/-- C4's accept case is not vacuous. -/
-def C4_accept_reachable : Prop :=
-  ∃ merchant declared allowed,
-    Valid merchant declared allowed ∧
-    (declared = none ∨ ∃ d, declared = some d ∧ normalize d = "") ∧
-    guess merchant ∈ allowed
-
-/-- C4's reject case is not vacuous. -/
-def C4_reject_reachable : Prop :=
-  ∃ merchant declared allowed,
-    Valid merchant declared allowed ∧
-    (declared = none ∨ ∃ d, declared = some d ∧ normalize d = "") ∧
-    guess merchant ∉ allowed
 
 end Toy.Spec
