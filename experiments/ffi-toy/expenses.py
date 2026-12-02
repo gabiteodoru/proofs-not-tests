@@ -17,14 +17,11 @@ only about calls to the glue (README, "What is proven, trusted, or out of
 scope").
 """
 
-from __future__ import annotations
-
 import csv
 import sys
 from collections import defaultdict
 from typing import Callable, Iterable, Optional, Sequence
 
-from boundary import CategoryError
 from categorize_ref import categorize
 
 ALLOWED = ["food", "travel", "office", "other"]
@@ -60,7 +57,7 @@ def summarize(
     for date, merchant, amount, declared in read_rows(lines):
         try:
             cat = categorize_fn(merchant, declared, allowed)
-        except CategoryError as e:
+        except ValueError as e:
             rejected.append((f"{date} {merchant}", str(e)))
             continue
         totals[cat] += parse_amount(amount)

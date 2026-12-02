@@ -9,15 +9,12 @@ lone surrogates, and empty strings.
 Usage: python3 difftest.py [iterations] [seed]
 """
 
-from __future__ import annotations
-
 import random
 import sys
 
 import categorize_ref
 import expenses
 import expenses_lean
-from boundary import CategoryError
 
 ATOMS = [
     # ordinary pieces
@@ -44,7 +41,7 @@ def rand_str(rng: random.Random) -> str:
 def outcome(fn, merchant, declared, allowed):
     try:
         return ("ok", fn(merchant, declared, allowed))
-    except CategoryError as e:
+    except ValueError as e:
         return ("error", str(e))
 
 

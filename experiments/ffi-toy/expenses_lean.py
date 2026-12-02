@@ -9,13 +9,10 @@ shim. The program that calls this glue (`expenses.py --lean`) is out of scope
 (README, "What is proven, trusted, or out of scope").
 """
 
-from __future__ import annotations
-
 import ctypes
 from pathlib import Path
-from typing import Optional, Sequence
 
-from boundary import CategoryError, check_types
+from boundary import check_types
 
 _LIB_PATH = Path(__file__).resolve().parent / "build" / "libtoy.so"
 _lib = ctypes.CDLL(str(_LIB_PATH))
@@ -44,11 +41,11 @@ def _utf8(s: str) -> bytes:
     # is not printable ASCII, so no argument's validity changes and the Lean
     # implementation gives the same outcome (SPEC.md, "Boundary").
     return "".join(
-        "�" if 0xD800 <= ord(c) <= 0xDFFF else c for c in s
+        "\ufffd" if 0xD800 <= ord(c) <= 0xDFFF else c for c in s
     ).encode("utf-8")
 
 
-def categorize(merchant: str, declared: Optional[str], allowed: Sequence[str]) -> str:
+def categorize(merchant: str, declared: str | None, allowed: list[str]) -> str:
     check_types(merchant, declared, allowed)
     m = _utf8(merchant)
     d = None if declared is None else _utf8(declared)
@@ -67,4 +64,4 @@ def categorize(merchant: str, declared: Optional[str], allowed: Sequence[str]) -
         _lib.toy_free(out)
     if rc == 0:
         return text
-    raise CategoryError(text)
+    raise ValueError(text)

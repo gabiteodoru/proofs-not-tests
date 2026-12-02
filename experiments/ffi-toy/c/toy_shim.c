@@ -4,7 +4,8 @@
  * Strings cross the boundary as (UTF-8 bytes, length), not NUL-terminated,
  * because a Python str may contain U+0000.
  *
- * This file is part of the trusted base: nothing here is proven.
+ * Audit: required, frozen. Trusted (audited, not proven), like the glue in
+ * expenses_lean.py (README, "What is proven, trusted, or out of scope").
  */
 #include <lean/lean.h>
 #include <stdlib.h>
@@ -66,6 +67,7 @@ int toy_categorize_c(const char *merchant, size_t merchant_len,
   lean_object *s = lean_ctor_get(r, 0);
   size_t len = lean_string_size(s) - 1; /* m_size counts the trailing NUL */
   char *buf = malloc(len + 1);
+  if (buf == NULL) abort(); /* out of memory: a stop, which SPEC.md allows ("fate") */
   memcpy(buf, lean_string_cstr(s), len + 1);
   lean_dec(r);
 

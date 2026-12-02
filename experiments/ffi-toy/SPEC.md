@@ -47,9 +47,13 @@ Everything from here on is normative, and each term is defined before it is used
 
 Its **outcome** is exactly one of:
 - **accept `c`,** for a string `c`: Python returns `c`; Lean returns `.ok c`;
-- **reject,** with an error kind and a message string: Python raises an exception of that kind; Lean returns `.error message`. Which kind and which message: "Error kinds and messages", under "Behaviour".
+- **reject,** with an error kind and a message string: Python raises an exception whose type is exactly that kind (not a subclass of it); Lean returns `.error message`. Which kind and which message: "Error kinds and messages", under "Behaviour".
 
-`categorize` must terminate on every input, without crashing or raising any other exception.
+The **fate** of a call of `categorize` is exactly one of:
+- an outcome;
+- **stop:** the process ends without the call returning or raising. A stop can happen only in running code; Lean's logic, where the claims are stated, has no counterpart.
+
+Every call must terminate, and its fate must be an outcome. One exception: when memory runs out, the fate may be stop, or a reject whose kind is not one of those in "Error kinds and messages". An accept, or a reject of a kind listed there, is still as this spec says.
 
 ## Behaviour
 
@@ -76,8 +80,8 @@ Fact: the chosen category is non-empty and canonical. Non-empty: `Normalize(decl
   - `merchant`: `type(merchant) is str`;
   - `declared`: `declared is None`, or `type(declared) is str`;
   - `allowed`: `type(allowed) is list`, and `type(e) is str` for every element `e`;
-- otherwise, if the arguments are invalid: kind `CategoryError`, with the message `argument '<a>' is invalid`, where `<a>` stands for the first of `merchant` (V1), `declared` (V2), `allowed` (V3), in this order, that breaks its condition;
-- otherwise (the arguments are valid, and the chosen category, call it `c`, is equal to no element of `allowed`): kind `CategoryError`, with the message `category '<c>' is not allowed`, where `<c>` stands for `c`.
+- otherwise, if the arguments are invalid: kind `ValueError`, with the message `argument '<a>' is invalid`, where `<a>` stands for the first of `merchant` (V1), `declared` (V2), `allowed` (V3), in this order, that breaks its condition;
+- otherwise (the arguments are valid, and the chosen category, call it `c`, is equal to no element of `allowed`): kind `ValueError`, with the message `category '<c>' is not allowed`, where `<c>` stands for `c`.
 
 So every message is fixed exactly, and both implementations produce the same message for the same arguments.
 
@@ -103,7 +107,7 @@ C1 is still stated and proved on its own, because it is the critical claim: an a
 - the Python type rules and surrogates: section "Boundary" (read by a human, and tested);
 - the conversion of values between Python and Lean, in the glue `expenses_lean.py` and the C shim `c/toy_shim.c`: read by a human as part of the audit;
 - the Python implementation, `categorize` in `categorize_ref.py`: compared with the Lean one by `difftest.py`;
-- the requirement under "The function" that `categorize` terminates without crashing, as far as it concerns the running program (time, memory, and crashes in the glue or the shim): not covered by any proof.
+- the requirement under "The function" that every call terminates and its fate is an outcome, as far as it concerns the running program (time, memory, and stops in the glue or the shim), and its exception for running out of memory: not covered by any proof.
 
 And no claim can cover whether this spec says what was intended: that is what the audit of the spec is for (`verified-auth-benchmark-handoff.md`, section 6, "The guarantee is conditional on the spec").
 
@@ -114,6 +118,6 @@ The Python glue in `expenses_lean.py` must enforce the parts of V1–V3 that Lea
 - The Python types, as defined under "Error kinds and messages": `merchant` is a `str`; `declared` is a `str` or `None`; `allowed` is a `list` ([D2](SPEC-NOTES.md#d2)) whose elements are all `str`; in each case the exact type, not a subclass. In particular, a `str` passed as `allowed` is rejected, not searched for substrings. Why exact: a subclass can redefine the operations `categorize` relies on, such as equality and the substring test.
 - A string containing a surrogate character (e.g. `"\ud800"`) can't be converted to a Lean string. So the glue replaces each surrogate with the character `U+FFFD` before converting, and lets the Lean implementation decide. Both characters are outside printable ASCII, so the replacement changes no argument's validity: every argument breaks or meets its condition (V1–V3) exactly as before, and the outcome is the same as for any other non-printable character (same kind, same message).
 
-Who checks this, and how: no proof covers it. A human reads the glue's checks as part of the audit (decided Nov 28), so `expenses_lean.py` is in `audit.sh`'s list of frozen files, and so is `boundary.py`, which holds the type check the glue calls; and `difftest.py` tests them, with wrong-type and surrogate inputs (next paragraph).
+Who checks this, and how: no proof covers it. A human reads the glue's checks as part of the audit (decided Nov 28), so `expenses_lean.py` is in `audit.sh`'s list of frozen files, and so is `boundary.py`, which holds the type check the glue calls; and `difftest.py` must test them, with wrong-type and surrogate inputs (next paragraph).
 
 Both implementations must have the same outcome on every argument, valid or not. `difftest.py` must generate invalid inputs too: a `str` or `tuple` allow-list, control characters, non-ASCII, surrogates, empty and non-canonical entries.

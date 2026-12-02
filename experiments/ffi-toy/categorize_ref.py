@@ -23,11 +23,9 @@ These hold for objects of exactly these types; `check_types` rejects
 subclasses, which could redefine them.
 """
 
-from __future__ import annotations
-
 from typing import Optional
 
-from boundary import CategoryError, check_types
+from boundary import check_types
 
 # ## Definitions (SPEC.md, "Definitions")
 
@@ -127,16 +125,16 @@ def chosen_category(merchant: str, declared: Optional[str]) -> str:
 
 def categorize(merchant: str, declared: Optional[str], allowed: list[str]) -> str:
     """Returns the chosen category (accept), or raises TypeError or
-    CategoryError (reject), with the messages in SPEC.md, "Error kinds and
+    ValueError (reject), with the messages in SPEC.md, "Error kinds and
     messages"."""
     check_types(merchant, declared, allowed)
     if not is_valid_merchant(merchant):
-        raise CategoryError("argument 'merchant' is invalid")
+        raise ValueError("argument 'merchant' is invalid")
     if not is_valid_declared(declared):
-        raise CategoryError("argument 'declared' is invalid")
+        raise ValueError("argument 'declared' is invalid")
     if not is_valid_allowed(allowed):
-        raise CategoryError("argument 'allowed' is invalid")
+        raise ValueError("argument 'allowed' is invalid")
     category = chosen_category(merchant, declared)
     if category not in allowed:
-        raise CategoryError(f"category '{category}' is not allowed")
+        raise ValueError(f"category '{category}' is not allowed")
     return category

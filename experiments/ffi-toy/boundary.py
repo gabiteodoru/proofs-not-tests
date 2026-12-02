@@ -1,18 +1,11 @@
-"""The Python side of the boundary (SPEC.md, "Boundary"): the error kind and the
-type check that the glue and the reference implementation share.
+"""The Python side of the boundary (SPEC.md, "Boundary"): the type check that
+the glue and the reference implementation share.
 
 Audit: required, frozen. Part of the trusted glue: `expenses_lean.py` calls
-`check_types` before calling the Lean implementation, and raises
-`CategoryError`. `categorize_ref.py` uses both too, so each rule is written once
-(SPEC-NOTES.md, D5); as a result `difftest.py` can't catch a mistake here, and
-reading this file is the check.
+`check_types` before calling the Lean implementation. `categorize_ref.py` calls
+it too, so the rule is written once (SPEC-NOTES.md, D5); as a result
+`difftest.py` can't catch a mistake here, and reading this file is the check.
 """
-
-from __future__ import annotations
-
-
-class CategoryError(ValueError):
-    """The kind of every reject except a wrong Python type (SPEC.md, D5)."""
 
 
 def check_types(merchant: object, declared: object, allowed: object) -> None:

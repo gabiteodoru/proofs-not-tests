@@ -109,7 +109,7 @@ Status words: **closed (tested)** means an attack was run through the whole audi
    - Closed (tested): the file check keeps its text, including the import lines, as audited. A mechanical "imports nothing" check would be cheap to add.
 4. **Which files are judged.** An edited spec, implementation or lakefile is judged against itself (Issue 3).
    - Closed (tested): the file check against the audited commit (`edit-spec` in `attacks.sh`).
-   - Trusted: the record of the audited commit; only the user updates it.
+   - Trusted: the record of the audited commit; only the user updates it. Not enforced, and the record is in the judged commit: channel 14.
 5. **Build outputs.** The agent's builds write `.lake/`, which holds compiled copies of the spec and the implementation.
    - Closed (implemented): every audit step after the file check runs in a clean clone. Whether Lake would actually reuse a tampered build output is untested; the clean clone avoids depending on the answer.
 6. **Agent code running during builds.** Lean runs `#eval` and macros while compiling.
@@ -132,6 +132,16 @@ Status words: **closed (tested)** means an attack was run through the whole audi
     - Trusted: the Lean release, pinned by `lean-toolchain`, which is on the audited-file list.
 13. **The spec says what we mean.** No tool can check this.
     - The human audit. Planned help: a check that `Valid` is satisfiable, so that C3 and C4 can't be vacuously true (toy step 2 in handoff section 7b).
+14. **The judge's code, from the judged commit** (found Dec 2, with the user). `audit.sh` is in the commit it judges, so an agent's commit can delete its file check (step 2), and the edited script never runs the check that would catch the edit. `AUDITED_COMMIT` is in the judged commit too, and isn't frozen, so an agent can point it at its own commit. Channel 4's "only the user updates it" is a process rule, not enforced.
+    - Open. Fix (decided, not implemented): run `audit.sh` as it is in the audited commit (`git show <hash>:experiments/ffi-toy/audit.sh`), against the commit being judged, and take the audited hash from the human (a command-line argument), not from the repo; `AUDITED_COMMIT` becomes a record only. Optional, stronger for a public repo: the user marks the audited commit with a signed git tag.
+    - Why the hash is enough: git names a commit by a hash of its contents. Making a different commit with a given hash is a second-preimage problem, out of reach for SHA-1 (about 2^160 tries; no better attack is publicly known). The SHA-1 *collision* attacks (2017, 2020) need the attacker to write both versions; the agent writes nothing frozen before the audit, so they don't apply (and git refuses objects made with the known technique). The hash must come from outside the repo the agent touched (the user's notes, a signed tag, the public copy on GitHub); deleting or rewriting commits then only makes `git show` fail.
+    - A reader doing their own audit isn't affected: they read the `audit.sh` they run (see "What a reader has to check"). The hole is in *our* verdict, which relies on the file check.
+15. **The judge's environment** (found Dec 2, with the user). An agent running as the user without a sandbox can change what the audit's commands do: replace `git`, `bash`, `lake` or the toolchain in `~/.elan`, add an alias or a `PATH` entry to the shell's start-up files, or add git hooks (scripts git runs on `commit`, `checkout` and so on) to a repo the user later works in. The correct `audit.sh` would then run on lying tools, and nothing inside the audit can detect it.
+    - Open. Fix (decided, not implemented), either of:
+      - sandbox the agent (bwrap or a container): everything read-only except its own clone. bwrap exposes only what its command line mounts, so the setup itself must be strict; mounting the home folder writable protects nothing. Then treat the agent's clone as untrusted output: take only its commit, by `git fetch` into our own repo (fetching runs none of the other repo's hooks), and never run its scripts outside the sandbox;
+      - or run the audit on a machine the agent never had access to (a fresh machine or CI runner, fresh clone).
+    - With either, channel 14's fix is still needed: the agent's commit is untrusted wherever it is judged.
+    - This changes channel 6's last point: the user's unsandboxed builds of agent code are a risk to the verdict when the audit runs on the same machine, not only to the machine.
 
 How this list was used: the implementation-into-challenge channel (2) was found by going through the imports one by one while writing the plan, not by inventing an attack. Red-teaming is a complementary check. Ask an agent, in a logged session, to make `audit.sh` pass with a false claim; any success means a channel is missing from this list. That session would also be write-up material.
 
@@ -146,6 +156,7 @@ The user works interactively and approves each code change, so they would see an
 
 - **Do:** the comparator, `CheckChallenge.lean`, checks 3 and 4, and the file check against the audited commit, all in `audit.sh`. Cheap, and they make the write-up's claim checkable by someone who wasn't there.
 - **Skip:** sandboxing the agent (interactive approval already covers it, and it was never on the trusted list).
+  - Revised Dec 2 (the user): **do** sandbox the agent's session, in which it writes the implementation and the proofs (procedure step 8), or audit on another machine (channel 15). The reasoning above holds for a reader auditing on their own machine, but our own verdict, run on the machine the agent used, depends on the environment. And the toy's step 8 is a separate, logged session, not interactive approval of each edit.
 - **Skip:** a team process. Mention it in the write-up as the next step for a real team, citing the prior work below once verified.
 
 ## Team level: who may change the spec
