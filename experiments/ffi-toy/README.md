@@ -10,13 +10,12 @@
 - The Lean project, `lean/`, split by who writes each file and who reads it (why: `notes/audit-integrity.md`):
   - **Human-audited** (read by a person):
     - `Toy/Spec.lean`: `SPEC.md`'s definitions and claims C1–C4 in Lean. Statements only: no proofs, no checks. Read line by line by the user, Nov 30–Dec 2 (`SPEC.md` was read Nov 28).
-    - `Challenge.lean`: the theorems to prove, each a claim from `Spec.lean` about `categorizeFFI`, with `sorry` as the proof. Only C1 so far; C2–C4 join when the implementation meets `SPEC.md`.
+    - `Challenge.lean`: the theorems to prove, each a claim from `Spec.lean` about `categorizeFFI`, with `sorry` as the proof: C1–C4 about `categorizeFFI`, and the five non-vacuity statements from `SpecChecks.lean`.
     - `comparator.json`: which theorems the comparator judges, and the permitted axioms (Lean's standard three).
     - `lakefile.toml`: three libraries: `Toy` (spec and implementation), `Challenge` and `Solution`.
-  - **Frozen, not read** (fixed before proving starts; the proofs cover its correctness):
-    - `Toy/Categorize.lean`: the implementation. `categorize` rewritten in Lean, and `categorizeFFI`, the C-callable export, which is `categorize` itself with an `Array` in place of a `List`.
-  - **Written by the agent, not read:**
-    - `Solution.lean`: the proofs. The only agent-written file.
+  - **Written by the agent, not read** (placeholders until the agent's session, Dec 2: procedure step 4 in handoff section 7b; the file attributes below are rewritten in step 5):
+    - `Toy/Categorize.lean`: the implementation. For now a placeholder declaring `categorizeFFI` (its type and the export name `toy_categorize`) with a body that rejects every input, so the frozen files build and run. The implementation from the FFI experiment was deleted (in git history).
+    - `Solution.lean`: the proofs. For now only its imports.
   - **Frozen, reading optional:**
     - `Toy/SpecChecks.lean`: checks on `Spec.lean`: worked examples of its definitions (`#guard`s) and the non-vacuity statements (`SPEC-NOTES.md`, "Non-vacuity"). Reading it can lower the chance of a mistake in `Spec.lean`, but doesn't change what C1–C4 mean. `Challenge.lean` imports it, so a failing example fails the audit; `audit.sh`'s file check covers it.
 - `CheckChallenge.lean`: **human-audited.** The checks `lake comparator` doesn't do. It loads the compiled challenge as data and checks:
@@ -26,7 +25,7 @@
   - nothing in `Categorize.lean` has `@[implemented_by]` or `@[extern]`, which would make the compiled code differ from the proven definition.
 - `AUDITED_COMMIT`: the commit whose audited files a human read. Only the user updates it, after reading the changed files; that update is the (re-)audit.
 - `audit.sh`: **human-audited.** The proof audit, in five steps; see "How to audit". Needs Linux (`bwrap`). Its comparator step took about 12 s, or 35 s with `--paranoid`, when measured on the prototype.
-- `attacks.sh`: evidence, not part of the audit. Runs the whole `audit.sh` on 12 sabotaged copies and an unchanged one, and checks each verdict (see Results). Re-run it after changing a check or upgrading Lean. Takes `--paranoid` and passes it on to `audit.sh`. About 2 minutes, or 5 with `--paranoid` (measured Nov 28).
+- `attacks.sh`: evidence, not part of the audit. Runs the whole `audit.sh` on 12 sabotaged copies and an unchanged one, and checks each verdict (see Results). Re-run it after changing a check or upgrading Lean. Broken since Dec 2 (no implementation or proofs exist until the agent's session); decided to run it next on the agent's final commit (procedure step 9, handoff section 7b). Takes `--paranoid` and passes it on to `audit.sh`. About 2 minutes, or 5 with `--paranoid` (measured Nov 28).
 - `attacks/`: the sabotages `attacks.sh` applies. `solution-*.lean` replaces `Solution.lean`; `*.diff` patches a file.
 - `c/toy_shim.c`: a plain C API over the Lean export, so Python's `ctypes` doesn't need to know about Lean objects.
 - `expenses_lean.py`: the same program, with `categorize` replaced by glue that calls the Lean implementation.

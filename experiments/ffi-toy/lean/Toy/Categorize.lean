@@ -1,50 +1,23 @@
 /-!
-# `categorize`, moved from Python to Lean
+# Placeholder for the implementation (the agent replaces this whole file)
 
-Mirrors `categorize` in `../../expenses.py`. Normalization is ASCII-only on
-both sides (see `notes/python-lean-contract-gaps.md`).
+The agent's session writes the implementation of `SPEC.md` here, from scratch.
+Until then this file declares only what the frozen files refer to, so that they
+build and run before the freeze (procedure step 4, handoff section 7b):
+
+- `Toy.categorizeFFI`, with the type the claims in `Challenge.lean` require
+  (`Toy.Spec.CategorizeShape`);
+- its export name `toy_categorize`, which `c/toy_shim.c` calls and
+  `CheckChallenge.lean` checks.
+
+The body is a placeholder: it rejects every input.
 -/
 
 namespace Toy
 
-/-- Keyword → category; first match wins. Same table as `MERCHANT_RULES` in Python. -/
-def merchantRules : List (String × String) :=
-  [("cafe", "food"), ("restaurant", "food"), ("airline", "travel"),
-   ("taxi", "travel"), ("hotel", "travel"), ("staples", "office")]
-
-/-- Strips space, tab, CR, LF (`Char.isWhitespace`). Python: `s.strip(" \t\r\n")`. -/
-def asciiTrim (s : String) : String := s.trimAscii.toString
-
-/-- Category guessed from the merchant name. -/
-def guess (merchant : String) : String :=
-  let m := merchant.toLower
-  match merchantRules.find? (fun r => m.contains r.1) with
-  | some r => r.2
-  | none => "other"
-
-/-- The declared category (normalized) if there is a non-blank one, else the guess. -/
-def chooseCategory (merchant : String) (declared : Option String) : String :=
-  match declared with
-  | some d => if asciiTrim d = "" then guess merchant else (asciiTrim d).toLower
-  | none => guess merchant
-
-/-- The category for one expense row, or an error if it isn't allowed. -/
-def categorize (merchant : String) (declared : Option String) (allowed : List String) :
-    Except String String :=
-  let category := chooseCategory merchant declared
-  if category ∈ allowed then .ok category
-  else .error s!"category '{category}' is not allowed"
-
-/-- C-callable entry point. Exactly `categorize`; only the list type differs
-(an `Array` is easier to build from C).
-
-Ownership: `@[export]` parameters are always owned (Lean FFI reference), so
-this function consumes all three arguments. The C caller must NOT `lean_dec`
-them after the call; to keep using one, `lean_inc` it before the call.
-The returned `Except` is owned by the caller and must be `lean_dec`'d. -/
 @[export toy_categorize]
-def categorizeFFI (merchant : String) (declared : Option String) (allowed : Array String) :
+def categorizeFFI (_merchant : String) (_declared : Option String) (_allowed : Array String) :
     Except String String :=
-  categorize merchant declared allowed.toList
+  .error "placeholder: not implemented"
 
 end Toy
