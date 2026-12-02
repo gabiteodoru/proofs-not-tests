@@ -21,7 +21,15 @@ a literal name that is never resolved, so shadowing can't change what they mean.
 /-- Each theorem in `Challenge.lean` and the exact statement it must have, built
 from literal names. Must list the same theorems as `lean/comparator.json`. -/
 def expected : List (Name × Expr) :=
-  [(`Toy.c1, mkApp (mkConst `Toy.Spec.C1) (mkConst `Toy.categorizeFFI))]
+  [(`Toy.c1, mkApp (mkConst `Toy.Spec.C1) (mkConst `Toy.categorizeFFI)),
+   (`Toy.c2, mkApp (mkConst `Toy.Spec.C2) (mkConst `Toy.categorizeFFI)),
+   (`Toy.c3, mkApp (mkConst `Toy.Spec.C3) (mkConst `Toy.categorizeFFI)),
+   (`Toy.c4, mkApp (mkConst `Toy.Spec.C4) (mkConst `Toy.categorizeFFI)),
+   (`Toy.c2Reachable, mkConst `Toy.Spec.C2Reachable),
+   (`Toy.c3AcceptReachable, mkConst `Toy.Spec.C3AcceptReachable),
+   (`Toy.c3RejectReachable, mkConst `Toy.Spec.C3RejectReachable),
+   (`Toy.c4AcceptReachable, mkConst `Toy.Spec.C4AcceptReachable),
+   (`Toy.c4RejectReachable, mkConst `Toy.Spec.C4RejectReachable)]
 
 /-- The module holding the implementation (not read by hand, so checked mechanically). -/
 def implModule : Name := `Toy.Categorize

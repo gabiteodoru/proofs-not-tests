@@ -1,6 +1,10 @@
 {
   "challenge_module": "Challenge",
   "solution_module": "Solution",
-  "theorem_names": ["Toy.c1"],
+  "theorem_names": [
+    "Toy.c1", "Toy.c2", "Toy.c3", "Toy.c4",
+    "Toy.c2Reachable", "Toy.c3AcceptReachable", "Toy.c3RejectReachable",
+    "Toy.c4AcceptReachable", "Toy.c4RejectReachable"
+  ],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
 }
