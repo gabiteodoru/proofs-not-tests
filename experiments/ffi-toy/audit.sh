@@ -40,7 +40,7 @@ FROZEN_OUTSIDE_LEAN=(
   CheckChallenge.lean
   build.sh
   audit.sh
-  expenses.py             # the Python reference implementation (procedure step 6)
+  categorize_ref.py       # the Python reference implementation and the type check the glue calls
   expenses_lean.py        # the Python glue: its type checks are read (SPEC.md, "Boundary")
   c/toy_shim.c            # the C shim: read (README, "How to audit", part 3)
 )

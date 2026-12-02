@@ -11,7 +11,7 @@ this spec (worked examples and the non-vacuity statements) are in
 `SpecChecks.lean` (frozen, reading optional).
 
 Written Nov 27, 2026; read line by line by the user, Nov 30–Dec 2, 2026. Connected to the implementation by
-`../Challenge.lean`, which states C1 about `categorizeFFI` (C2–C4 not yet).
+`../Challenge.lean`, which states C1–C4 about `categorizeFFI`.
 -/
 
 namespace Toy.Spec

@@ -1,6 +1,6 @@
 # Spec: `categorize`
 
-**Status: spec agreed with the user, Nov 27, 2026; read line by line and approved by the user, Nov 28; not yet implemented.** Decisions D1–D6 (in [`SPEC-NOTES.md`](SPEC-NOTES.md)) were all decided as recommended. Both implementations must meet this spec: the pure-Python `categorize` in `expenses.py`, and the Lean `categorizeFFI` called through `expenses_lean.py`. Background on the choices: `notes/python-lean-contract-gaps.md`.
+**Status: spec agreed with the user, Nov 27, 2026; read line by line and approved by the user, Nov 28; changed Dec 2 (exact message texts, exact Python types, surrogates in the glue), to be re-read at the freeze; not yet implemented.** Decisions D1–D6 (in [`SPEC-NOTES.md`](SPEC-NOTES.md)) were all decided as recommended. Both implementations must meet this spec: the pure-Python `categorize` in `categorize_ref.py` (the reference implementation, which `expenses.py` uses), and the Lean `categorizeFFI` called through `expenses_lean.py`. Background on the choices: `notes/python-lean-contract-gaps.md`.
 
 ## Context (informative, not part of the spec)
 
@@ -72,11 +72,14 @@ Fact: the chosen category is non-empty and canonical. Non-empty: `Normalize(decl
 - B3: on valid arguments, if the chosen category is equal to no element of `allowed`, the outcome is reject. In particular, a non-blank `declared` whose normalization is not in `allowed` is rejected; the guess is not used as a fallback.
 
 **Error kinds and messages** ([D5](SPEC-NOTES.md#d5)). When the outcome is reject, its kind and message are:
-- if some argument does not have its Python type (`merchant` a `str`; `declared` a `str` or `None`; `allowed` a `list` whose elements are all `str`): kind `TypeError`, raised in Python before Lean is called;
-- otherwise, if the arguments are invalid: kind `CategoryError`, with a message that names an argument that breaks one of V1–V3;
+- if some argument does not have its **Python type**: kind `TypeError`, raised in Python before Lean is called, with the message `argument '<a>' has the wrong type`, where `<a>` stands for the first of `merchant`, `declared`, `allowed`, in this order, that does not have its Python type. The Python types are exact: an object whose type is a subclass of `str` or `list` does not have the type. They are:
+  - `merchant`: `type(merchant) is str`;
+  - `declared`: `declared is None`, or `type(declared) is str`;
+  - `allowed`: `type(allowed) is list`, and `type(e) is str` for every element `e`;
+- otherwise, if the arguments are invalid: kind `CategoryError`, with the message `argument '<a>' is invalid`, where `<a>` stands for the first of `merchant` (V1), `declared` (V2), `allowed` (V3), in this order, that breaks its condition;
 - otherwise (the arguments are valid, and the chosen category, call it `c`, is equal to no element of `allowed`): kind `CategoryError`, with the message `category '<c>' is not allowed`, where `<c>` stands for `c`.
 
-Where this does not give a message's text exactly, the text is not specified, except that both implementations must produce the same message for the same arguments.
+So every message is fixed exactly, and both implementations produce the same message for the same arguments.
 
 ## Claims to prove in Lean
 
@@ -99,7 +102,7 @@ C1 is still stated and proved on its own, because it is the critical claim: an a
 - the error kind and message text ("Error kinds and messages"): compared between the implementations by `difftest.py`;
 - the Python type rules and surrogates: section "Boundary" (read by a human, and tested);
 - the conversion of values between Python and Lean, in the glue `expenses_lean.py` and the C shim `c/toy_shim.c`: read by a human as part of the audit;
-- the Python implementation, `categorize` in `expenses.py`: compared with the Lean one by `difftest.py`;
+- the Python implementation, `categorize` in `categorize_ref.py`: compared with the Lean one by `difftest.py`;
 - the requirement under "The function" that `categorize` terminates without crashing, as far as it concerns the running program (time, memory, and crashes in the glue or the shim): not covered by any proof.
 
 And no claim can cover whether this spec says what was intended: that is what the audit of the spec is for (`verified-auth-benchmark-handoff.md`, section 6, "The guarantee is conditional on the spec").
@@ -108,9 +111,9 @@ And no claim can cover whether this spec says what was intended: that is what th
 
 The Python glue in `expenses_lean.py` must enforce the parts of V1–V3 that Lean's types make true before Lean is called. Lean can't check these, because they are Python distinctions that disappear when values are converted:
 
-- `merchant` is a `str`; `declared` is a `str` or `None`; `allowed` is a `list` ([D2](SPEC-NOTES.md#d2)) whose elements are all `str`. In particular, a `str` passed as `allowed` is rejected, not searched for substrings.
-- A string containing a surrogate character (e.g. `"\ud800"`) can't be converted to a Lean string, so the glue must reject it itself. A surrogate is not printable ASCII, so the outcome must be the same as for any other non-printable character (same kind, same message; see "Error kinds and messages").
+- The Python types, as defined under "Error kinds and messages": `merchant` is a `str`; `declared` is a `str` or `None`; `allowed` is a `list` ([D2](SPEC-NOTES.md#d2)) whose elements are all `str`; in each case the exact type, not a subclass. In particular, a `str` passed as `allowed` is rejected, not searched for substrings. Why exact: a subclass can redefine the operations `categorize` relies on, such as equality and the substring test.
+- A string containing a surrogate character (e.g. `"\ud800"`) can't be converted to a Lean string. So the glue replaces each surrogate with the character `U+FFFD` before converting, and lets the Lean implementation decide. Both characters are outside printable ASCII, so the replacement changes no argument's validity: every argument breaks or meets its condition (V1–V3) exactly as before, and the outcome is the same as for any other non-printable character (same kind, same message).
 
-Who checks this, and how: no proof covers it. A human reads the glue's checks as part of the audit (decided Nov 28), so `expenses_lean.py` is in `audit.sh`'s list of audited files; and `difftest.py` tests them, with wrong-type and surrogate inputs (next paragraph).
+Who checks this, and how: no proof covers it. A human reads the glue's checks as part of the audit (decided Nov 28), so `expenses_lean.py` is in `audit.sh`'s list of frozen files, and so is `categorize_ref.py`, whose type check the glue calls; and `difftest.py` tests them, with wrong-type and surrogate inputs (next paragraph).
 
 Both implementations must have the same outcome on every argument, valid or not. `difftest.py` must generate invalid inputs too: a `str` or `tuple` allow-list, control characters, non-ASCII, surrogates, empty and non-canonical entries.

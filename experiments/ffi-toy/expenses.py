@@ -1,12 +1,13 @@
-"""Toy expense report: the all-Python original.
+"""Toy expense report: the all-Python program.
 
 Reads a CSV of expenses (date,merchant,amount[,category]) and prints totals
 per category. Categories must come from an allow-list.
 
 The function `categorize` is the one we move to Lean in `expenses_lean.py`.
-It has the same shape as PyJWT's algorithm choice: an untrusted label
-(the declared category), a policy (the allow-list), and a decision that
-may reject.
+Its Python version, the reference implementation of SPEC.md, is in
+`categorize_ref.py`. It has the same shape as PyJWT's algorithm choice: an
+untrusted label (the declared category), a policy (the allow-list), and a
+decision that may reject.
 """
 
 from __future__ import annotations
@@ -16,66 +17,9 @@ import sys
 from collections import defaultdict
 from typing import Callable, Iterable, Optional, Sequence
 
+from categorize_ref import CategoryError, categorize
+
 ALLOWED = ["food", "travel", "office", "other"]
-
-# Keyword -> category, used when a row declares no category.
-# First match wins. Kept identical to the table in Lean.
-MERCHANT_RULES = [
-    ("cafe", "food"),
-    ("restaurant", "food"),
-    ("airline", "travel"),
-    ("taxi", "travel"),
-    ("hotel", "travel"),
-    ("staples", "office"),
-]
-
-
-class CategoryError(ValueError):
-    pass
-
-
-# Normalization is ASCII-only, on purpose, so that it matches Lean's
-# String.toLower / String.trimAscii exactly. Python's own str.lower() and
-# str.strip() are Unicode-aware; using them made the Python and Lean versions
-# disagree (see notes/python-lean-contract-gaps.md). This was a deliberate
-# behaviour change to the original version of this file.
-_ASCII_WS = " \t\r\n"  # Lean's Char.isWhitespace. Note: not \v or \f.
-_UPPER_TO_LOWER = str.maketrans(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"
-)
-
-
-def ascii_lower(s: str) -> str:
-    return s.translate(_UPPER_TO_LOWER)
-
-
-def ascii_trim(s: str) -> str:
-    return s.strip(_ASCII_WS)
-
-
-def categorize(
-    merchant: str, declared: Optional[str], allowed: Sequence[str]
-) -> str:
-    """Pick the category for one expense row.
-
-    - A declared category is normalized (ASCII-trimmed, ASCII-lowercased)
-      and used, unless it is empty after trimming.
-    - Otherwise the first merchant rule whose keyword appears in the
-      ASCII-lowercased merchant name decides; if none matches, "other".
-    - The result must be in `allowed`, else CategoryError.
-    """
-    if declared is not None and ascii_trim(declared) != "":
-        category = ascii_lower(ascii_trim(declared))
-    else:
-        m = ascii_lower(merchant)
-        category = "other"
-        for keyword, cat in MERCHANT_RULES:
-            if keyword in m:
-                category = cat
-                break
-    if category not in allowed:
-        raise CategoryError(f"category '{category}' is not allowed")
-    return category
 
 
 def parse_amount(s: str) -> int:

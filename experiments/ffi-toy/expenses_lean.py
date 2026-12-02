@@ -1,9 +1,10 @@
 """Toy expense report, with `categorize` replaced by compiled Lean code.
 
 Everything except `categorize` is the unchanged code from `expenses.py`.
-`categorize` here is glue only: it marshals arguments to the Lean function
-`Toy.categorizeFFI` (proven: an accepted category is on the allow-list) through
-the C shim in `c/toy_shim.c`. This glue and the shim are trusted, not proven.
+`categorize` here is glue only: it checks the Python types (SPEC.md,
+"Boundary"), then marshals arguments to the Lean function `Toy.categorizeFFI`
+(proven to meet C1–C4) through the C shim in `c/toy_shim.c`. This glue and the
+shim are trusted, not proven.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 import expenses
-from expenses import CategoryError
+from categorize_ref import CategoryError, check_types
 
 _LIB_PATH = Path(__file__).resolve().parent / "build" / "libtoy.so"
 _lib = ctypes.CDLL(str(_LIB_PATH))
@@ -38,16 +39,17 @@ if _lib.toy_init() != 0:
 
 
 def _utf8(s: str) -> bytes:
-    # A str with lone surrogates can't be encoded as UTF-8, and a Lean String
-    # can't contain surrogates. We reject such input (see
-    # notes/python-lean-contract-gaps.md).
-    try:
-        return s.encode("utf-8")
-    except UnicodeEncodeError as e:
-        raise CategoryError(f"input is not valid Unicode text: {e}") from None
+    # A surrogate (0xD800-0xDFFF) can't be encoded as UTF-8, and a Lean String
+    # can't contain one. Each is replaced with U+FFFD, which, like a surrogate,
+    # is not printable ASCII, so no argument's validity changes and the Lean
+    # implementation gives the same outcome (SPEC.md, "Boundary").
+    return "".join(
+        "�" if 0xD800 <= ord(c) <= 0xDFFF else c for c in s
+    ).encode("utf-8")
 
 
 def categorize(merchant: str, declared: Optional[str], allowed: Sequence[str]) -> str:
+    check_types(merchant, declared, allowed)
     m = _utf8(merchant)
     d = None if declared is None else _utf8(declared)
     enc = [_utf8(a) for a in allowed]

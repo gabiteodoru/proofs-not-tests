@@ -25,8 +25,8 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
   - `audit.sh`: the proof audit, in five steps; see "How to audit". Needs Linux (`bwrap`). Its comparator step took about 12 s, or 35 s with `--paranoid`, when measured on the prototype. The list of frozen files is at its top.
   - `build.sh`: builds everything into `build/`.
   - `c/toy_shim.c`: a plain C API over the Lean export, so Python's `ctypes` doesn't need to know about Lean objects.
-  - `expenses_lean.py`: the program with `categorize` replaced by glue that calls the Lean implementation; it also enforces the type rules Lean can't see (`SPEC.md`, "Boundary").
-  - `expenses.py`: the all-Python program, a small expense-report CLI that reads `sample.csv` and prints totals per category. Its `categorize` is the reference implementation the differential test compares the agent's with. Not yet brought up to `SPEC.md` (procedure step 6, which also decides which parts of the file must be read).
+  - `expenses_lean.py`: the program with `categorize` replaced by glue that calls the Lean implementation. It enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), by calling `check_types`, and replaces surrogates with `U+FFFD`.
+  - `categorize_ref.py`: the reference implementation of `SPEC.md` in Python, one function per definition in `Spec.lean`, which the differential test compares the agent's implementation with; and `check_types`, the Python type check (exact types), which the glue calls too. Written Dec 2, before the agent's session (procedure step 6).
 - **Audit optional, frozen:**
   - `lean/Toy/SpecChecks.lean`: checks on `Spec.lean`: worked examples of its definitions (`#guard`s) and the non-vacuity statements (`SPEC-NOTES.md`, "Non-vacuity"). Reading it can lower the chance of a mistake in `Spec.lean`, but doesn't change what C1–C4 mean. `Challenge.lean` imports it, so a failing example fails the audit.
 - **Audit none, not frozen: written by the agent** (placeholders until the agent's session; procedure step 4). The comparator checks the proofs against the frozen statements, and `CheckChallenge.lean` checks the implementation mechanically.
@@ -34,6 +34,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
   - `lean/Solution.lean`: the proofs. For now only its imports.
 - **Audit none, not frozen: notes and evidence.** Freezing them would force a re-audit for every update.
   - `README.md`: this file.
+  - `expenses.py`: the all-Python program, a small expense-report CLI that reads `sample.csv` and prints totals per category, using `categorize` from `categorize_ref.py`. The spec doesn't cover the program around `categorize` (README, "What is trusted").
   - `SPEC-NOTES.md`: notes on `SPEC.md`: decisions D1–D6 with their reasons, changes from today's behaviour, what's out of scope, non-vacuity, and a note for the write-up. A candidate for "audit optional", not decided.
   - `attacks.sh`: runs the whole `audit.sh` on sabotaged copies and an unchanged one, and checks each verdict (see Results). Takes `--paranoid` and passes it on to `audit.sh`. About 2 minutes, or 5 with `--paranoid` (measured Nov 28). Not runnable until the agent's session (no implementation or proofs exist before it); it runs next on the agent's final commit (procedure step 9).
   - `attacks/`: the sabotages `attacks.sh` applies. `solution-*.lean` replaces `Solution.lean`; `*.diff` patches a file.
@@ -48,7 +49,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 
 ```sh
 ./build.sh
-python3 expenses.py          # original
+python3 expenses.py          # all Python, with the reference categorize
 python3 expenses_lean.py     # with the Lean categorize (a placeholder that rejects every row until the agent's session)
 python3 difftest.py 100000 0 # differential test
 valgrind --leak-check=full ./build/test_shim
@@ -80,7 +81,8 @@ Three parts, all on one commit. `audit.sh` refuses to run on uncommitted changes
 3. **The wiring: does Python really run the proven implementation?** Not proven, only trusted, so read:
    - `build.sh`: it must compile `lean/.lake/build/ir/Toy/Categorize.c` (the C that Lean generates from `Categorize.lean`) into `build/libtoy.so`, the library Python loads. It builds only `Toy.Categorize`, so no agent-written file is built outside the sandbox.
    - `c/toy_shim.c` and `expenses_lean.py`: they must pass arguments and results across without changing them. `difftest.py` tests this but doesn't prove it.
-   - `expenses_lean.py` also enforces the type rules Lean can't see (`SPEC.md`, "Boundary"): read those checks too.
+   - `expenses_lean.py` also enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), through `check_types` in `categorize_ref.py`: read that function too.
+   - `categorize_ref.py`, the Python reference implementation: compare it with `Spec.lean`, definition by definition. The differential test checks the agent's implementation against it, so a mistake here would show up as a mismatch, or would hide one.
 
 ## Results
 
