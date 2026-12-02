@@ -14,9 +14,10 @@ from __future__ import annotations
 import random
 import sys
 
+import categorize_ref
 import expenses
 import expenses_lean
-from expenses import CategoryError
+from boundary import CategoryError
 
 ATOMS = [
     # ordinary pieces
@@ -60,7 +61,7 @@ def main() -> int:
         has_surrogate = any(
             "\ud800" in s for s in [merchant, declared or "", *allowed]
         )
-        py = outcome(expenses.categorize, merchant, declared, allowed)
+        py = outcome(categorize_ref.categorize, merchant, declared, allowed)
         ln = outcome(expenses_lean.categorize, merchant, declared, allowed)
         if has_surrogate:
             # Documented, deliberate difference: the Lean glue rejects text that

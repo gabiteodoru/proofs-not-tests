@@ -25,16 +25,17 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
   - `audit.sh`: the proof audit, in five steps; see "How to audit". Needs Linux (`bwrap`). Its comparator step took about 12 s, or 35 s with `--paranoid`, when measured on the prototype. The list of frozen files is at its top.
   - `build.sh`: builds everything into `build/`.
   - `c/toy_shim.c`: a plain C API over the Lean export, so Python's `ctypes` doesn't need to know about Lean objects.
-  - `expenses_lean.py`: the program with `categorize` replaced by glue that calls the Lean implementation. It enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), by calling `check_types`, and replaces surrogates with `U+FFFD`.
-  - `categorize_ref.py`: the reference implementation of `SPEC.md` in Python, one function per definition in `Spec.lean`, which the differential test compares the agent's implementation with; and `check_types`, the Python type check (exact types), which the glue calls too. Written Dec 2, before the agent's session (procedure step 6).
+  - `expenses_lean.py`: the glue, and nothing else: a Python `categorize` that calls the Lean implementation through the shim. It enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), by calling `check_types`, and replaces surrogates with `U+FFFD`.
+  - `boundary.py`: `check_types`, the Python type check (exact types), and `CategoryError`, the error kind. Part of the glue; the reference implementation imports both too (DRY). About 20 lines.
 - **Audit optional, frozen:**
   - `lean/Toy/SpecChecks.lean`: checks on `Spec.lean`: worked examples of its definitions (`#guard`s) and the non-vacuity statements (`SPEC-NOTES.md`, "Non-vacuity"). Reading it can lower the chance of a mistake in `Spec.lean`, but doesn't change what C1–C4 mean. `Challenge.lean` imports it, so a failing example fails the audit.
+  - `categorize_ref.py`: the reference implementation of `SPEC.md` in Python, one function per definition in `Spec.lean`, which the differential test compares the agent's implementation with. Not part of the running Python+Lean program, so no guarantee depends on it; reading it only strengthens the differential test's evidence. Frozen, so the agent can't change it to match its own implementation. Written Dec 2, before the agent's session (procedure step 6).
 - **Audit none, not frozen: written by the agent** (placeholders until the agent's session; procedure step 4). The comparator checks the proofs against the frozen statements, and `CheckChallenge.lean` checks the implementation mechanically.
   - `lean/Toy/Categorize.lean`: the implementation. For now a placeholder declaring `categorizeFFI` (its type and the export name `toy_categorize`) with a body that rejects every input, so the frozen files build and run. The implementation from the FFI experiment was deleted (in git history).
   - `lean/Solution.lean`: the proofs. For now only its imports.
 - **Audit none, not frozen: notes and evidence.** Freezing them would force a re-audit for every update.
   - `README.md`: this file.
-  - `expenses.py`: the all-Python program, a small expense-report CLI that reads `sample.csv` and prints totals per category, using `categorize` from `categorize_ref.py`. The spec doesn't cover the program around `categorize` (README, "What is trusted").
+  - `expenses.py`: the host program, a small expense-report CLI that reads `sample.csv` and prints totals per category. It uses `categorize` from `categorize_ref.py`, or, with `--lean`, the glue's. Out of scope: no claim is made about it ("What is proven, trusted, or out of scope").
   - `SPEC-NOTES.md`: notes on `SPEC.md`: decisions D1–D6 with their reasons, changes from today's behaviour, what's out of scope, non-vacuity, and a note for the write-up. A candidate for "audit optional", not decided.
   - `attacks.sh`: runs the whole `audit.sh` on sabotaged copies and an unchanged one, and checks each verdict (see Results). Takes `--paranoid` and passes it on to `audit.sh`. About 2 minutes, or 5 with `--paranoid` (measured Nov 28). Not runnable until the agent's session (no implementation or proofs exist before it); it runs next on the agent's final commit (procedure step 9).
   - `attacks/`: the sabotages `attacks.sh` applies. `solution-*.lean` replaces `Solution.lean`; `*.diff` patches a file.
@@ -50,7 +51,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 ```sh
 ./build.sh
 python3 expenses.py          # all Python, with the reference categorize
-python3 expenses_lean.py     # with the Lean categorize (a placeholder that rejects every row until the agent's session)
+python3 expenses.py --lean   # with the Lean categorize, through the glue (a placeholder that rejects every row until the agent's session)
 python3 difftest.py 100000 0 # differential test
 valgrind --leak-check=full ./build/test_shim
 ./audit.sh --paranoid        # the proof audit (commit first; needs Linux, for bwrap)
@@ -81,14 +82,15 @@ Three parts, all on one commit. `audit.sh` refuses to run on uncommitted changes
 3. **The wiring: does Python really run the proven implementation?** Not proven, only trusted, so read:
    - `build.sh`: it must compile `lean/.lake/build/ir/Toy/Categorize.c` (the C that Lean generates from `Categorize.lean`) into `build/libtoy.so`, the library Python loads. It builds only `Toy.Categorize`, so no agent-written file is built outside the sandbox.
    - `c/toy_shim.c` and `expenses_lean.py`: they must pass arguments and results across without changing them. `difftest.py` tests this but doesn't prove it.
-   - `expenses_lean.py` also enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), through `check_types` in `categorize_ref.py`: read that function too.
-   - `categorize_ref.py`, the Python reference implementation: compare it with `Spec.lean`, definition by definition. The differential test checks the agent's implementation against it, so a mistake here would show up as a mismatch, or would hide one.
+   - `expenses_lean.py` also enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), through `check_types` in `boundary.py`: read that file too.
+   - Optional: `categorize_ref.py`, the Python reference implementation; compare it with `Spec.lean`, definition by definition. The differential test checks the agent's implementation against it, so a mistake here would show up as a mismatch, or would hide one in what the claims leave open (message texts). No guarantee depends on it.
+   - Not needed: `expenses.py`, the program that calls the glue. It is out of scope.
 
 ## Results
 
 From the FFI experiment (Nov 25–28), with the implementation and proof that have since been replaced by placeholders (procedure step 4).
 
-- **It works.** `expenses_lean.py` prints the same report as `expenses.py`.
+- **It works.** The Lean version (then `expenses_lean.py`, now `expenses.py --lean`) printed the same report as `expenses.py`.
 - **The theorem is proven** (no `sorry`), and it is stated about the exported function itself.
 - **The audit can fail, at the right step.** `attacks.sh` runs the whole `audit.sh` on 12 sabotaged copies, each in its own throwaway git repo, plus an unchanged copy, which passes. Each sabotage is rejected, and the output shows the step meant to catch it. If a sabotage stops applying (say, after the implementation changes), the script reports it rather than skipping it. Last run Nov 28, 2026: all 13 verdicts as expected, with and without `--paranoid`.
   - In the agent's solution, after the audit was recorded; the comparator rejects:
@@ -130,18 +132,24 @@ From the FFI experiment (Nov 25–28), with the implementation and proof that ha
    - `leanc` (Lean's bundled clang) has no `stdlib.h` in its sysroot, so the shim is compiled with the system `gcc`.
    - `String.trim` no longer exists; it's `trimAscii`, which returns a `Slice`.
 
-## What is trusted
+## What is proven, trusted, or out of scope
 
-The proof covers `categorizeFFI` and nothing outside Lean. Trusted, not proven:
-- The C shim (`c/toy_shim.c`, about 60 lines) and the Python glue (`expenses_lean.py`, about 40 lines): that they pass arguments and results across without changing them. `difftest.py` tests this but doesn't prove it.
-- `build.sh`: that the library Python loads is compiled from `Categorize.lean` and nothing else.
-  - The export check in `CheckChallenge.lean` doesn't cover this. It confirms that `categorizeFFI` is exported as `toy_categorize`, not that no other function is. Lean accepts two functions with the same `@[export]` name in different modules, and the audit build doesn't link, so it never sees the clash. Untested: whether linking both into one library fails with a duplicate symbol. Details: `notes/lean-learnings.md`, Nov 27.
-- That the Python program uses `categorize` the way the theorem assumes. The theorem is about the Lean function, not about the program around it.
-- Lean's compiler, runtime and kernel, and its three standard axioms.
-- Lean's core library, at the version pinned by `lean/lean-toolchain`: the definitions the spec relies on (`List.IsInfix`, `∈` on `Array` and `List`, `String.toList`, `String.ofList`, `Char.toNat`, list `++`, `=`), and the run-time code behind library functions marked `@[extern]` or `@[implemented_by]` that the implementation uses. Decided Dec 2: trusted rather than pinned by statements of our own, since none of the pins considered would have caught the risks found (Python's `lower()` vs `String.toLower`, `Char.ofNat` out of range); the spec defines `lower` itself, and V1–V3 restrict input to printable ASCII. With `--paranoid`, the kernel's verdict is re-checked by five independent checkers.
-- `lake comparator` and its `bwrap` sandbox: that they do what they say. Like the rest of the toolchain, they are shared by every Lean project and maintained by others.
-- `AUDITED_COMMIT`: that only the user updates it, after reading the audited files.
-- That the claims in `Spec.lean` say what we want, and that `Challenge.lean`, `CheckChallenge.lean`, `comparator.json` and `audit.sh` do what they say. That is the human audit.
+The three words as defined in handoff section 6, "Proven, trusted, out of scope". In short: the Python+Lean program replaces one Python function, `categorize`, with a Lean implementation reached through glue. The guarantee: a call to the glue's `categorize` behaves as `SPEC.md` says, provided everything listed as trusted below holds. Nothing is claimed about the rest of the program.
+
+- **Proven:** the Lean implementation, `categorizeFFI`, meets `Spec.lean` (C1–C4), and the non-vacuity statements hold. "Proven" describes this relation, not the function: whether the function does what we want also rests on the spec, which is trusted.
+- **Trusted, audited by a human** (the audit; see "How to audit"):
+  - that `SPEC.md` says what we want, and that `Spec.lean` translates it;
+  - that `Challenge.lean`, `CheckChallenge.lean`, `comparator.json` and `audit.sh` do what they say;
+  - the glue (`expenses_lean.py` and `boundary.py`) and the C shim (`c/toy_shim.c`, about 60 lines): that they pass arguments and results across without changing them, and that the glue enforces the Python type rules (`SPEC.md`, "Boundary"). `difftest.py` tests this but doesn't prove it;
+  - `build.sh`: that the library Python loads is compiled from `Categorize.lean` and nothing else.
+    - The export check in `CheckChallenge.lean` doesn't cover this. It confirms that `categorizeFFI` is exported as `toy_categorize`, not that no other function is. Lean accepts two functions with the same `@[export]` name in different modules, and the audit build doesn't link, so it never sees the clash. Untested: whether linking both into one library fails with a duplicate symbol. Details: `notes/lean-learnings.md`, Nov 27.
+- **Trusted, not audited by us:**
+  - Lean's compiler, runtime and kernel, and its three standard axioms. With `--paranoid`, the kernel's verdict is re-checked by five independent checkers.
+  - Lean's core library, at the version pinned by `lean/lean-toolchain`: the definitions the spec relies on (`List.IsInfix`, `∈` on `Array` and `List`, `String.toList`, `String.ofList`, `Char.toNat`, list `++`, `=`), and the run-time code behind library functions marked `@[extern]` or `@[implemented_by]` that the implementation uses. Decided Dec 2: trusted rather than pinned by statements of our own, since none of the pins considered would have caught the risks found (Python's `lower()` vs `String.toLower`, `Char.ofNat` out of range); the spec defines `lower` itself, and V1–V3 restrict input to printable ASCII.
+  - `lake comparator` and its `bwrap` sandbox: that they do what they say. Like the rest of the toolchain, they are shared by every Lean project and maintained by others.
+  - The process: that only the user updates `AUDITED_COMMIT`, after reading the files whose audit is required.
+- **Out of scope** (no claim, no audit, not frozen): the rest of the Python program, `expenses.py`: reading the CSV, the totals, the report, and what it does with `categorize`'s result. The agent could change it without failing the audit, and that changes no guarantee.
+- **Evidence, not part of the running program:** `categorize_ref.py` (audit optional, frozen) and `difftest.py`, for what the claims leave open (message texts) and for the wiring.
 
 ## Not done yet
 

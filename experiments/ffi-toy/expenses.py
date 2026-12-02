@@ -1,13 +1,20 @@
-"""Toy expense report: the all-Python program.
+"""Toy expense report: the host program.
 
 Reads a CSV of expenses (date,merchant,amount[,category]) and prints totals
 per category. Categories must come from an allow-list.
 
-The function `categorize` is the one we move to Lean in `expenses_lean.py`.
-Its Python version, the reference implementation of SPEC.md, is in
-`categorize_ref.py`. It has the same shape as PyJWT's algorithm choice: an
-untrusted label (the declared category), a policy (the allow-list), and a
-decision that may reject.
+Usage: python3 expenses.py [--lean] [file.csv]
+
+The function `categorize` is the one we replace with Lean. By default this
+program uses the Python reference implementation of SPEC.md, from
+`categorize_ref.py`; with `--lean`, the glue in `expenses_lean.py`, which calls
+the compiled Lean implementation. `categorize` has the same shape as PyJWT's
+algorithm choice: an untrusted label (the declared category), a policy (the
+allow-list), and a decision that may reject.
+
+Audit: none, not frozen. Out of scope: no claim is made about this program,
+only about calls to the glue (README, "What is proven, trusted, or out of
+scope").
 """
 
 from __future__ import annotations
@@ -17,7 +24,8 @@ import sys
 from collections import defaultdict
 from typing import Callable, Iterable, Optional, Sequence
 
-from categorize_ref import CategoryError, categorize
+from boundary import CategoryError
+from categorize_ref import categorize
 
 ALLOWED = ["food", "travel", "office", "other"]
 
@@ -70,8 +78,14 @@ def format_report(totals: dict[str, int], rejected) -> str:
     return "\n".join(out)
 
 
-def main(argv: list[str], categorize_fn=categorize) -> int:
-    path = argv[1] if len(argv) > 1 else "sample.csv"
+def main(argv: list[str]) -> int:
+    args = argv[1:]
+    categorize_fn = categorize
+    if args and args[0] == "--lean":
+        # Imported only here: importing the glue loads the Lean library.
+        from expenses_lean import categorize as categorize_fn
+        args = args[1:]
+    path = args[0] if args else "sample.csv"
     with open(path, newline="") as f:
         totals, rejected = summarize(f, categorize_fn=categorize_fn)
     print(format_report(totals, rejected))

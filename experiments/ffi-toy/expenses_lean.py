@@ -1,21 +1,21 @@
-"""Toy expense report, with `categorize` replaced by compiled Lean code.
+"""The glue: `categorize`, backed by the compiled Lean implementation.
 
-Everything except `categorize` is the unchanged code from `expenses.py`.
-`categorize` here is glue only: it checks the Python types (SPEC.md,
-"Boundary"), then marshals arguments to the Lean function `Toy.categorizeFFI`
-(proven to meet C1–C4) through the C shim in `c/toy_shim.c`. This glue and the
-shim are trusted, not proven.
+Audit: required, frozen. Glue only: `categorize` checks the Python types
+(SPEC.md, "Boundary") with `check_types` from `boundary.py`, then passes the
+arguments to the Lean function `Toy.categorizeFFI` through the C shim in
+`c/toy_shim.c`, and passes its result back. Proven: `Toy.categorizeFFI` meets
+`Spec.lean`. Trusted (audited, not proven): this file, `boundary.py` and the
+shim. The program that calls this glue (`expenses.py --lean`) is out of scope
+(README, "What is proven, trusted, or out of scope").
 """
 
 from __future__ import annotations
 
 import ctypes
-import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
-import expenses
-from categorize_ref import CategoryError, check_types
+from boundary import CategoryError, check_types
 
 _LIB_PATH = Path(__file__).resolve().parent / "build" / "libtoy.so"
 _lib = ctypes.CDLL(str(_LIB_PATH))
@@ -68,7 +68,3 @@ def categorize(merchant: str, declared: Optional[str], allowed: Sequence[str]) -
     if rc == 0:
         return text
     raise CategoryError(text)
-
-
-if __name__ == "__main__":
-    sys.exit(expenses.main(sys.argv, categorize_fn=categorize))

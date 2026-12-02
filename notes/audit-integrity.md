@@ -65,7 +65,7 @@ Design issues found on Nov 27–28, 2026, while testing the toy's audit. The Lea
 - It checks kernel declarations only. `@[export]`, `@[implemented_by]` and `@[extern]` aren't part of them.
 - So the toy's checks 3 (`categorizeFFI` is exported as `toy_categorize`) and 4 (no compiled code swapped in) are still needed, and so is "the library Python loads is built from the challenge's implementation".
 - These checks get simpler: they run on the trusted challenge alone, which imports nothing the agent wrote, so shadowing can't reach them. Tested (Nov 28): both work on the challenge loaded as data, in `CheckChallenge.lean`, and catch the toy's two existing implementation sabotages, which the comparator accepts.
-- Check 3 confirms that `categorizeFFI` carries the export name, not that no other function does. Lean accepts two functions with the same `@[export]` name in different modules (see the toy README, "What is trusted").
+- Check 3 confirms that `categorizeFFI` carries the export name, not that no other function does. Lean accepts two functions with the same `@[export]` name in different modules (see the toy README, "What is proven, trusted, or out of scope").
 
 ## Issue 5: the implementation, which the challenge imports, can subvert it
 
@@ -127,7 +127,7 @@ Status words: **closed (tested)** means an attack was run through the whole audi
     - Closed (tested): check 3 (export name) and check 4 (no `@[implemented_by]` or `@[extern]`), in `CheckChallenge.lean`.
     - Trusted: Lean's compiler (Lean to C) and the C compiler. The largest unverified piece.
 11. **Compiled library to Python.** The C shim and the Python glue.
-    - Trusted: tested by `difftest.py`, not proven (toy README, "What is trusted").
+    - Trusted: audited by a human, tested by `difftest.py`, not proven (toy README, "What is proven, trusted, or out of scope").
 12. **The toolchain.** Which Lean version runs the audit.
     - Trusted: the Lean release, pinned by `lean-toolchain`, which is on the audited-file list.
 13. **The spec says what we mean.** No tool can check this.

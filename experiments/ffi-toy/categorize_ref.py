@@ -1,13 +1,16 @@
 """The reference implementation of `categorize` (SPEC.md), in Python.
 
-Audit: required, frozen. Written before the agent's session, by the user with
+Audit: optional, frozen. Written before the agent's session, by the user with
 Claude (procedure step 6, handoff section 7b). `difftest.py` compares the
-agent's Lean implementation with this one.
+agent's Lean implementation with this one. It is not part of the running
+Python+Lean program, so no guarantee depends on it: reading it can only add
+assurance to the differential test's evidence. Frozen, so that the agent can't
+change it to match its own implementation.
 
 One function per definition in `lean/Toy/Spec.lean`, in the same order and
 with the same names (in snake_case), so the two can be read side by side.
-`check_types` is also called by the glue in `expenses_lean.py`, so the Python
-type rules are checked by one piece of code (SPEC.md, "Boundary").
+The type check and the error kind are imported from `boundary.py`, which the
+glue in `expenses_lean.py` uses too (SPEC.md, "Boundary").
 
 Python primitives used, and why each matches the spec's definition here:
 - iterating over a `str`, `ord`, `chr`, `s[::-1]`: a `str` is a sequence of
@@ -24,10 +27,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-
-class CategoryError(ValueError):
-    """The kind of every reject except a wrong Python type (SPEC.md, D5)."""
-
+from boundary import CategoryError, check_types
 
 # ## Definitions (SPEC.md, "Definitions")
 
@@ -100,21 +100,6 @@ def guess(m: str) -> str:
 
 
 # ## Behaviour (SPEC.md, "Behaviour" and "Boundary")
-
-
-def check_types(merchant: object, declared: object, allowed: object) -> None:
-    """Raises TypeError naming the first argument, in the order merchant,
-    declared, allowed, that doesn't have its exact Python type (SPEC.md,
-    "Error kinds and messages"). Also called by the glue, `expenses_lean.py`."""
-    if type(merchant) is not str:
-        wrong = "merchant"
-    elif not (declared is None or type(declared) is str):
-        wrong = "declared"
-    elif not (type(allowed) is list and all(type(e) is str for e in allowed)):
-        wrong = "allowed"
-    else:
-        return
-    raise TypeError(f"argument '{wrong}' has the wrong type")
 
 
 def is_valid_merchant(merchant: str) -> bool:

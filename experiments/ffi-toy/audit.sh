@@ -40,8 +40,9 @@ FROZEN_OUTSIDE_LEAN=(
   CheckChallenge.lean
   build.sh
   audit.sh
-  categorize_ref.py       # the Python reference implementation and the type check the glue calls
-  expenses_lean.py        # the Python glue: its type checks are read (SPEC.md, "Boundary")
+  categorize_ref.py       # the Python reference implementation (audit optional)
+  expenses_lean.py        # the Python glue: read (SPEC.md, "Boundary")
+  boundary.py             # the type check and error kind the glue uses: read
   c/toy_shim.c            # the C shim: read (README, "How to audit", part 3)
 )
 FROZEN_PATHSPECS=(lean "${AGENT_FILES[@]/#/:(exclude)}" "${FROZEN_OUTSIDE_LEAN[@]}")
