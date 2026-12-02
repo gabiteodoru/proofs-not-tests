@@ -205,7 +205,7 @@ Discussed with the user Nov 26. The claim isn't that proofs remove the need for 
 - Build the differential test harness (Python and Lean) and run the proof-of-concept token through both versions.
 - Draft the write-up as you go, starting with the spec-vs-proof comparison.
 
-## 7b. Session state for the next Claude Code session (updated Dec 2, twelfth session)
+## 7b. Session state for the next Claude Code session (updated Dec 2, thirteenth session)
 
 **Rules learned the hard way (Nov 28; updated Dec 2):**
 - Files that must be read (audit: required) contain statements only: definitions and claims, no proofs and no checks. Proofs go in `Solution.lean`. If a task seems to need a proof in such a file, raise it with the user before writing one. Reinterpreted Dec 2 by the user: the rule (written before the file attributes existed) is about keeping required reading apart from optional reading; checks may go in a frozen, reading-optional file, even one the challenge imports (`Toy/SpecChecks.lean`).
@@ -316,6 +316,12 @@ Discussed with the user Nov 26. The claim isn't that proofs remove the need for 
   - **Next session (the user's plan, Dec 2, end of the eleventh session):** the user will first ask process and philosophy questions about the project; answer those before any work. Then: the user audits step 6's writing (`boundary.py` and `expenses_lean.py` in full; the step-6 changes to `SPEC.md`, `SPEC-NOTES.md` D5, `audit.sh`: `git show` of the step-6 commit and of the twelfth session's commit; `categorize_ref.py` is optional since the twelfth session), with special attention to the surrogate change in `SPEC.md`, "Boundary", which the user didn't explicitly ask for. Then step 7 (the freeze).
   - Next session (the user, end of the twelfth session): the user wants to chat about philosophy first; answer that before any work, then continue with the plan above.
   - Twelfth session (Dec 2): answered the user's question about why the reference needed an audit; led to "Proven, trusted, out of scope" (section 6) and the step-6 changes recorded there. The audit of step 6 hasn't started.
+  - Thirteenth session (Dec 2): philosophy chat only, no toy work. Result: `notes/audit-scoping.md` (marking code must-read vs may-skip as a second idea for the write-up; prior work from memory, unchecked; why security libraries lack it; the CVE read as "check vs use"; a prompt for a research session).
+  - **Next session (the user, end of the thirteenth session): resume the philosophy discussion where it stopped**, then continue with the plan above (the audit of step 6, then step 7). Left open at the stop, none started:
+    - the user may run the research prompt in `notes/audit-scoping.md` in a separate session; its output goes in `notes/audit-scoping-literature.md`;
+    - Claude offered to add "check vs use" to `notes/cve-2026-48523.md` with a pointer in section 6; `notes/audit-scoping.md` holds it for now (move it rather than copy, to keep one home);
+    - Claude offered to classify the bug list by the hindsight test (`notes/audit-scoping.md`, "Hindsight bias");
+    - not decided: the names for the categories, and whether there are two labels or three.
   - Open, not tied to this order: run `audit.sh` in CI (needs `bwrap` on GitHub's runners; untested); whether to shrink the 230 MB Lean runtime.
   - After the toy: PyJWT, same layout and steps: spec (S1–S4) and its audit; the implementation (the Lean model of `_verify_signature` before and after the fix, with `chooseAlgorithm` the part shipped to Python); the challenge and its audit; the proofs, including `pre_fix_bug`; PyJWT's test suite with the Lean implementation; the write-up.
 

@@ -10,6 +10,7 @@ A public portfolio repo: a Lean proof that the fix for PyJWT CVE-2026-48523 (an 
    - `experiments/ffi-toy/README.md`: calling compiled Lean from Python (build steps, ownership rules, packaging limits).
    - `notes/python-lean-contract-gaps.md`: Python vs Lean primitives with different contracts.
    - `notes/audit-integrity.md`: whether the proven claim is the one a human audited (shadowing, the comparator, binding the audited spec to the judged one, team-level spec ownership).
+   - `notes/audit-scoping.md`: marking code must-read vs may-skip as an idea of its own; prior work (TCB, LCF, isolation), why security libraries lack it, the CVE as "check vs use", and a prompt for a research session.
    - `notes/lean-learnings.md`: Lean facts found by experiment, with commands to repeat them.
    - `references/`: third-party documents kept unmodified (RFC 8725, the JWT best-practice standard), with sources and licenses in its README.
 
