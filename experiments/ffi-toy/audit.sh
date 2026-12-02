@@ -7,8 +7,9 @@
 #
 # Steps (why each exists: notes/audit-integrity.md, last section):
 #   1. refuse uncommitted changes, so "passed" is about one commit;
-#   2. file check: the audited files are unchanged since the commit recorded
-#      in AUDITED_COMMIT;
+#   2. file check: no frozen file was added, changed or removed since the
+#      commit recorded in AUDITED_COMMIT. Frozen: every file under lean/ except
+#      the agent's two, plus a list of files outside lean/;
 #   3. clean clone of HEAD, so no build output from the working tree is used;
 #   4. lake comparator: Solution.lean proves Challenge.lean's theorems, using
 #      only the axioms permitted in comparator.json (inside a bwrap sandbox);
@@ -25,25 +26,25 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 TOP="$(git -C "$HERE" rev-parse --show-toplevel)"
 REL="$(git -C "$HERE" rev-parse --show-prefix)"     # this folder, relative to the repo root
 
-# The human-audited files, relative to this folder. The implementation
-# (Categorize.lean) is here because it's frozen, not because it's read. Proof files are not.
-AUDITED_FILES=(
+# Frozen files (an allowlist, so a new file under lean/ is caught too), relative
+# to this folder. Attributes of every file: README, "What's here".
+#   - Under lean/: every file except the agent's, whether audit is required
+#     (Spec.lean, Challenge.lean, ...) or optional (Toy/SpecChecks.lean).
+#   - Outside lean/: the files listed in FROZEN_OUTSIDE_LEAN.
+AGENT_FILES=(
+  lean/Toy/Categorize.lean  # the implementation
+  lean/Solution.lean        # the proofs
+)
+FROZEN_OUTSIDE_LEAN=(
   SPEC.md
-  lean/Toy/Spec.lean
-  lean/Toy/SpecChecks.lean  # frozen, reading optional (the challenge imports it)
-  lean/Toy/Categorize.lean
-  lean/Toy.lean
-  lean/Challenge.lean
-  lean/comparator.json
-  lean/lakefile.toml
-  lean/lake-manifest.json
-  lean/lean-toolchain
   CheckChallenge.lean
   build.sh
   audit.sh
+  expenses.py             # the Python reference implementation (procedure step 6)
   expenses_lean.py        # the Python glue: its type checks are read (SPEC.md, "Boundary")
   c/toy_shim.c            # the C shim: read (README, "How to audit", part 3)
 )
+FROZEN_PATHSPECS=(lean "${AGENT_FILES[@]/#/:(exclude)}" "${FROZEN_OUTSIDE_LEAN[@]}")
 
 # 1. Committed files only.
 if [ -n "$(git -C "$HERE" status --porcelain -- .)" ]; then
@@ -59,14 +60,15 @@ if ! git -C "$HERE" rev-parse --verify --quiet "$AUDITED^{commit}" >/dev/null; t
   echo "AUDIT FAILED: AUDITED_COMMIT ('$AUDITED') is not a commit in this repository"; exit 1
 fi
 echo "audited commit: $AUDITED"
-for f in "${AUDITED_FILES[@]}"; do
-  [ -f "$HERE/$f" ] || { echo "AUDIT FAILED: audited file $f is missing"; exit 1; }
+for f in "${FROZEN_OUTSIDE_LEAN[@]}"; do
+  [ -f "$HERE/$f" ] || { echo "AUDIT FAILED: frozen file $f is missing"; exit 1; }
 done
-if ! git -C "$HERE" diff --exit-code --stat "$AUDITED" "$HEAD_COMMIT" -- "${AUDITED_FILES[@]}"; then
-  echo "AUDIT FAILED: audited files changed since the audited commit (listed above); re-audit them"
+# --name-status lists each changed path with A (added), M (modified) or D (deleted).
+if ! git -C "$HERE" diff --exit-code --name-status "$AUDITED" "$HEAD_COMMIT" -- "${FROZEN_PATHSPECS[@]}"; then
+  echo "AUDIT FAILED: frozen files changed since the audited commit (listed above); re-audit them"
   exit 1
 fi
-echo "ok     audited files unchanged since the audited commit"
+echo "ok     frozen files unchanged since the audited commit"
 
 # 3. Clean clone of HEAD.
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
