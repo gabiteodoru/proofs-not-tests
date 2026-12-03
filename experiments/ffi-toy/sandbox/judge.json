@@ -1,0 +1,16 @@
+{
+  "network": {
+    "allowedDomains": [],
+    "deniedDomains": []
+  },
+  "filesystem": {
+    "denyRead": ["/home", "/tmp/claude-1000", "/mnt"],
+    "allowRead": [
+      "~/.elan",
+      "~/.npm-global/lib/node_modules/@anthropic-ai/sandbox-runtime/vendor",
+      "."
+    ],
+    "allowWrite": ["."],
+    "denyWrite": []
+  }
+}
