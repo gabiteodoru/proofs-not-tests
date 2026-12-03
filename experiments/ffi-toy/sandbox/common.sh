@@ -26,7 +26,8 @@
 # a few others even inside "." (srt README, "Mandatory Deny Paths").
 #
 # Callers set HERE (this toy folder) and REL (it, relative to the repo root)
-# before sourcing.
+# before sourcing. All three scripts use this repository's HEAD as the audited
+# commit (check_clean); until Dec 4 they took its hash as an argument.
 
 SRT_VERSION=1.0.0
 AGENT_FILES=(lean/Toy/Categorize.lean lean/Solution.lean) # relative to the toy folder
@@ -39,21 +40,16 @@ check_srt() {
   [ "$v" = "$SRT_VERSION" ] || { echo "srt $v found; audited with $SRT_VERSION"; exit 1; }
 }
 
-# check_hash HASH: stop unless HASH names a commit in this repository.
-check_hash() {
-  git -C "$HERE" rev-parse --verify --quiet "$1^{commit}" >/dev/null \
-    || { echo "'$1' is not a commit in this repository"; exit 1; }
-}
-
-# check_unchanged HASH FILE...: stop unless each FILE (relative to the toy
-# folder) is byte-identical to its copy in commit HASH. Scripts use it on
-# themselves and on what they read, so the script that runs is the audited one.
-check_unchanged() {
-  local hash="$1" f; shift
-  for f in "$@"; do
-    git -C "$HERE" show "$hash:$REL$f" | cmp -s - "$HERE/$f" \
-      || { echo "$f differs from its copy in $hash; run the audited version"; exit 1; }
-  done
+# check_clean: set COMMIT to HEAD's full hash, and stop unless every tracked
+# file in the toy folder except the agent's two matches it, staged or not. The
+# scripts judge, build and copy COMMIT, so this makes it the same as the folder
+# in front of you, the scripts themselves included. Untracked files and build
+# output are never read (export_toy takes COMMIT), so they aren't checked.
+check_clean() {
+  local changed
+  COMMIT="$(git -C "$HERE" rev-parse --verify HEAD)"
+  changed="$(git -C "$HERE" diff --name-only --relative "$COMMIT" -- . "${AGENT_FILES[@]/#/:!}")"
+  [ -z "$changed" ] || { printf 'uncommitted changes to frozen files:\n%s\n' "$changed"; exit 1; }
 }
 
 # export_toy HASH DEST: DEST becomes the toy folder as in commit HASH (no .git).

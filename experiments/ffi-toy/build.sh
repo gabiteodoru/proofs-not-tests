@@ -2,29 +2,30 @@
 # Audit: required, frozen. Builds build/libtoy.so (the library Python loads)
 # and build/test_shim (a C driver for valgrind).
 #
-# Usage: ./build.sh AUDITED_HASH AGENT_DIR
-#   Same arguments as audit.sh. The build uses the same tree the audit judges:
-#   this folder as in AUDITED_HASH plus the agent's two files from AGENT_DIR,
-#   so the library comes from what was audited and judged, not from the working
-#   tree. It builds agent-written Lean, so it runs inside srt with
-#   sandbox/judge.json; only the two outputs are copied out.
+# Usage: ./build.sh AGENT_DIR
+#   AGENT_DIR as for audit.sh. The build uses the same tree the audit judges:
+#   this folder as in HEAD plus the agent's two files from AGENT_DIR, so the
+#   library comes from what was audited and judged, not from the working tree.
+#   Like audit.sh, it stops if any frozen file differs from HEAD. It builds
+#   agent-written Lean, so it runs inside srt with sandbox/judge.json; only
+#   the two outputs are copied out.
 set -euo pipefail
 
-if [ $# -ne 2 ]; then
-  echo "usage: $0 AUDITED_HASH AGENT_DIR"; exit 2
+if [ $# -ne 1 ]; then
+  echo "usage: $0 AGENT_DIR"; exit 2
 fi
-HASH="$1"; AGENT="$2"
+AGENT="$1"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REL="$(git -C "$HERE" rev-parse --show-prefix)"     # this folder, relative to the repo root
 source "$HERE/sandbox/common.sh"
 
 check_srt
-check_hash "$HASH"
-check_unchanged "$HASH" build.sh sandbox/common.sh sandbox/judge.json
+check_clean
+echo "audited commit: $COMMIT"
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
-export_toy "$HASH" "$WORK/t"
+export_toy "$COMMIT" "$WORK/t"
 copy_agent_files "$AGENT" "$WORK/t"
 
 # Inside the sandbox, in the tree:
