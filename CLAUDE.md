@@ -10,7 +10,7 @@ A public portfolio repo: a Lean proof that the fix for PyJWT CVE-2026-48523 (an 
    - `experiments/ffi-toy/README.md`: calling compiled Lean from Python (build steps, ownership rules, packaging limits).
    - `notes/python-lean-contract-gaps.md`: Python vs Lean primitives with different contracts.
    - `notes/audit-integrity.md`: whether the proven claim is the one a human audited (shadowing, the comparator, binding the audited spec to the judged one, team-level spec ownership).
-   - `notes/sandbox-plan.md`: the srt sandboxes for the agent and the judge (decisions, steps, test results), and how `audit.sh`, `build.sh` and `run_agent.sh` build their trees from the audited commit (HEAD, with no uncommitted changes to frozen files).
+   - `notes/sandbox-plan.md`: the srt sandboxes for the agent and the judge (decisions, steps, test results), and how `audit.sh`, `build.sh` and `run_agent.sh` check the frozen files against the audited commit (HEAD) and build their trees from the toy's `files.txt`.
    - `notes/audit-scoping.md`: marking code must-read vs may-skip as an idea of its own; prior work (TCB, LCF, isolation), why security libraries lack it, the CVE as "check vs use", and a prompt for a research session.
    - `notes/complexity.md`: running time and memory: what Lean can bound, the counter problem, fit with the toy and PyJWT, slowdown-attack candidates (out of scope for now).
    - `notes/lean-learnings.md`: Lean facts found by experiment, with commands to repeat them.
