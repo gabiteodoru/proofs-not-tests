@@ -25,12 +25,13 @@
 # srt also blocks writes to shell start-up files, .git/hooks, .git/config and
 # a few others even inside "." (srt README, "Mandatory Deny Paths").
 #
-# Callers set HERE (this toy folder) and REL (it, relative to the repo root)
-# before sourcing. All three scripts use this repository's HEAD as the audited
-# commit (check_clean); until Dec 4 they took its hash as an argument.
+# Callers set HERE (this toy folder) before sourcing. All three scripts use
+# this repository's HEAD as the audited commit (check_clean); until Dec 4 they
+# took its hash as an argument. Which file goes where: files.txt (its header
+# defines the format); until Dec 5 the trees were exported with git archive.
 
 SRT_VERSION=1.0.0
-AGENT_FILES=(lean/Toy/Categorize.lean lean/Solution.lean) # relative to the toy folder
+ENTRIES=(); declare -gA KIND=() OWNER=() AUDIT=() TREES=()  # filled by read_files
 
 # Stop unless srt is the version these scripts were audited with. Sets SRT to
 # its path, found on the caller's PATH (in_sandbox clears PATH).
@@ -40,38 +41,127 @@ check_srt() {
   [ "$v" = "$SRT_VERSION" ] || { echo "srt $v found; audited with $SRT_VERSION"; exit 1; }
 }
 
-# check_clean: set COMMIT to HEAD's full hash, and stop unless every tracked
-# file in the toy folder except the agent's two matches it, staged or not. The
-# scripts judge, build and copy COMMIT, so this makes it the same as the folder
-# in front of you, the scripts themselves included. Untracked files and build
-# output are never read (export_toy takes COMMIT), so they aren't checked.
-check_clean() {
-  local changed
-  COMMIT="$(git -C "$HERE" rev-parse --verify HEAD)"
-  changed="$(git -C "$HERE" diff --name-only --relative "$COMMIT" -- . "${AGENT_FILES[@]/#/:!}")"
-  [ -z "$changed" ] || { printf 'uncommitted changes to frozen files:\n%s\n' "$changed"; exit 1; }
-}
-
-# export_toy HASH DEST: DEST becomes the toy folder as in commit HASH (no .git).
-# "HASH:REL" names the folder's tree in that commit, so paths in the archive
-# are relative to the folder. Run from the repo root: from a subfolder, git
-# archive limits itself to that subfolder of the tree, giving an empty archive.
-export_toy() {
-  mkdir -p "$2"
-  git -C "$(git -C "$HERE" rev-parse --show-toplevel)" archive "$1:$REL" | tar -x -C "$2"
-}
-
-# copy_agent_files FROM DEST: copy the agent's two files from the toy copy FROM
-# into the toy copy DEST. Each must be a regular file reached without symlinks
-# (a symlink could point at any file the user can read).
-copy_agent_files() {
-  local from="$1" dest="$2" f
-  for f in "${AGENT_FILES[@]}"; do
-    if [ ! -f "$from/$f" ] || [ "$(realpath "$from/$f")" != "$(realpath "$from")/$f" ]; then
-      echo "not a regular file reached without symlinks: $from/$f"; exit 1
+# read_files: parse files.txt into ENTRIES (the paths, in order, without a
+# dir's final "/") and KIND (file or dir, from that "/"), OWNER, AUDIT and
+# TREES, each indexed by path. Stop on any line that breaks the format in
+# files.txt's header.
+read_files() {
+  local line path kind owner audit trees extra n=0 t d p
+  ENTRIES=(); KIND=(); OWNER=(); AUDIT=(); TREES=()
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    read -r path owner audit trees extra <<< "${line%%#*}"
+    [ -n "$path" ] || continue
+    [ -n "$trees" ] && [ -z "$extra" ] || files_error $n "not four columns"
+    [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]] || files_error $n "bad character in path"
+    case "$path" in */) kind=dir; path="${path%/}" ;; *) kind=file ;; esac
+    case "/$path/" in
+      *//*|*/./*|*/../*) files_error $n "empty, \".\" or \"..\" part in path" ;;
+    esac
+    [ -z "${KIND[$path]+set}" ] || files_error $n "path listed twice"
+    case "$owner" in human|agent) ;; *) files_error $n "OWNER must be human or agent" ;; esac
+    case "$audit" in required|optional|none) ;; *) files_error $n "AUDIT must be required, optional or none" ;; esac
+    [ "$owner" = human ] || [ "$audit" = none ] || files_error $n "an agent entry must have AUDIT none"
+    if [ "$trees" != - ]; then
+      for t in ${trees//,/ }; do
+        case "$t" in agent|judge|build) ;; *) files_error $n "unknown tree $t" ;; esac
+      done
+      [[ "$trees" =~ ^[a-z]+(,[a-z]+)*$ ]] || files_error $n "TREES must be names separated by single commas"
+      [ "$(tr ',' '\n' <<< "$trees" | sort | uniq -d)" = "" ] || files_error $n "tree listed twice"
     fi
-    cp "$from/$f" "$dest/$f"
+    ENTRIES+=("$path"); KIND[$path]=$kind; OWNER[$path]=$owner; AUDIT[$path]=$audit; TREES[$path]=$trees
+  done < "$HERE/files.txt"
+  for d in "${ENTRIES[@]}"; do
+    [ "${KIND[$d]}" = dir ] || continue
+    for p in "${ENTRIES[@]}"; do
+      case "$p" in "$d"/*) echo "files.txt: $p lies inside the dir $d/"; exit 1 ;; esac
+    done
   done
+}
+files_error() { echo "files.txt line $1: $2"; exit 1; }
+
+# is_frozen PATH: true when the entry is human-written and either audited or
+# in some tree (files.txt's header). in_tree PATH TREE: true when the entry
+# goes into TREE.
+is_frozen() { [ "${OWNER[$1]}" = human ] && { [ "${AUDIT[$1]}" != none ] || [ "${TREES[$1]}" != - ]; }; }
+in_tree()   { case ",${TREES[$1]}," in *",$2,"*) return 0 ;; *) return 1 ;; esac; }
+
+# check_clean: set COMMIT to HEAD's full hash, read files.txt, and stop unless
+# 1. files.txt itself is a file in HEAD that matches it on disk and in the
+#    index (checked before it is read);
+# 2. every frozen entry is in HEAD, as a file or a dir as its path says, and
+#    matches it on disk and in the index, with no untracked file inside a
+#    frozen dir, so what a human read in this folder is what HEAD holds and
+#    what the scripts copy;
+# 3. every file git tracks in this folder is an entry or lies inside a dir
+#    entry, so a new file can't go unnoticed.
+# Untracked files that aren't entries are never read, so they aren't checked.
+check_clean() {
+  local p f frozen=()
+  COMMIT="$(git -C "$HERE" rev-parse --verify HEAD)"
+  in_head_unchanged files.txt
+  read_files
+  for p in "${ENTRIES[@]}"; do
+    if is_frozen "$p"; then frozen+=("$p"); fi
+  done
+  in_head_unchanged "${frozen[@]}"
+  while IFS= read -r -d '' f; do
+    [ -z "${KIND[$f]+set}" ] || continue
+    for p in "${ENTRIES[@]}"; do
+      [ "${KIND[$p]}" = dir ] && case "$f" in "$p"/*) continue 2 ;; esac
+    done
+    echo "tracked file not listed in files.txt: $f"; exit 1
+  done < <(git -C "$HERE" ls-files -z)
+}
+
+# in_head_unchanged PATH...: stop unless each PATH is in COMMIT, as a file
+# (blob) or, for a dir entry, a dir (tree), and matches it on disk and in the
+# index, with no untracked file (ignored ones included) inside.
+in_head_unchanged() {
+  local p kind want changed
+  for p in "$@"; do
+    kind="${KIND[$p]-file}"                     # files.txt is checked before it is read
+    if [ "$kind" = dir ]; then want=tree; else want=blob; fi
+    [ "$(git -C "$HERE" cat-file -t "$COMMIT:./$p" 2>/dev/null)" = $want ] \
+      || { echo "not a $kind in HEAD: $p"; exit 1; }
+  done
+  changed="$(git -C "$HERE" diff --name-only --relative "$COMMIT" -- "$@")"
+  [ -z "$changed" ] || { printf 'uncommitted changes to frozen files:\n%s\n' "$changed"; exit 1; }
+  changed="$(git -C "$HERE" ls-files --others -- "$@")"
+  [ -z "$changed" ] || { printf 'untracked files inside frozen dirs:\n%s\n' "$changed"; exit 1; }
+}
+
+# build_tree TREE DEST [AGENT_DIR] (after check_clean): copy into DEST every
+# entry that goes into TREE, at the same path. Human entries come from this
+# folder (check_clean has made them equal to HEAD); agent entries come from
+# AGENT_DIR, or from this folder (the placeholders) when it's not given.
+build_tree() {
+  local tree="$1" dest="$2" agent="${3:-}" p src
+  mkdir -p "$dest"
+  for p in "${ENTRIES[@]}"; do
+    in_tree "$p" "$tree" || continue
+    if [ "${OWNER[$p]}" = agent ] && [ -n "$agent" ]; then src="$agent"; else src="$HERE"; fi
+    copy_entry "$src" "$p" "$dest"
+  done
+}
+
+# copy_entry SRC PATH DEST: copy SRC/PATH to DEST/PATH. A file must be a
+# regular file reached without symlinks, and a dir must hold only regular
+# files and dirs, none of them symlinks (a symlink could point at any file the
+# user can read).
+copy_entry() {
+  local src="$1" p="$2" dest="$3"
+  if [ "${KIND[$p]}" = file ]; then
+    [ -f "$src/$p" ] && [ "$(realpath "$src/$p")" = "$(realpath "$src")/$p" ] \
+      || { echo "not a regular file reached without symlinks: $src/$p"; exit 1; }
+  else
+    [ -d "$src/$p" ] && [ "$(realpath "$src/$p")" = "$(realpath "$src")/$p" ] \
+      || { echo "not a dir reached without symlinks: $src/$p"; exit 1; }
+    [ -z "$(find "$src/$p" ! -type f ! -type d -print -quit)" ] \
+      || { echo "not only regular files and dirs: $src/$p"; exit 1; }
+  fi
+  mkdir -p "$(dirname "$dest/$p")"
+  cp -R "$src/$p" "$dest/$p"
 }
 
 # in_sandbox PROFILE DIR COMMAND (after check_srt): run the shell COMMAND inside srt with

@@ -3,10 +3,10 @@
 # and build/test_shim (a C driver for valgrind).
 #
 # Usage: ./build.sh AGENT_DIR
-#   AGENT_DIR as for audit.sh. The build uses the same tree the audit judges:
-#   this folder as in HEAD plus the agent's two files from AGENT_DIR, so the
-#   library comes from what was audited and judged, not from the working tree.
-#   Like audit.sh, it stops if any frozen file differs from HEAD. It builds
+#   AGENT_DIR as for audit.sh. The build uses the files.txt entries for the
+#   "build" tree: the human ones from this folder, the agent ones from
+#   AGENT_DIR, the same agent files the audit judges. Like audit.sh, it stops
+#   if any frozen file differs from HEAD or a tracked file isn't listed. It builds
 #   agent-written Lean, so it runs inside srt with sandbox/judge.json; only
 #   the two outputs are copied out.
 set -euo pipefail
@@ -17,7 +17,6 @@ fi
 AGENT="$1"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REL="$(git -C "$HERE" rev-parse --show-prefix)"     # this folder, relative to the repo root
 source "$HERE/sandbox/common.sh"
 
 check_srt
@@ -25,8 +24,7 @@ check_clean
 echo "audited commit: $COMMIT"
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
-export_toy "$COMMIT" "$WORK/t"
-copy_agent_files "$AGENT" "$WORK/t"
+build_tree build "$WORK/t" "$AGENT"
 
 # Inside the sandbox, in the tree:
 # 1. Lean -> C. Builds only the implementation: the library needs nothing else,

@@ -8,7 +8,6 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REL="$(git -C "$HERE" rev-parse --show-prefix)"
 TOP="$(git -C "$HERE" rev-parse --show-toplevel)"
 source "$HERE/sandbox/common.sh"
 check_srt

@@ -4,9 +4,9 @@
 
 ## What's here
 
-Each file has two attributes (agreed Dec 2; the procedure is in handoff section 7b):
+`files.txt` (audit: required) lists every tracked file here, with its owner (human or agent), its audit attribute and the trees it goes into; the scripts read it, and its header defines the format. Below, the same files grouped by attribute, with what each is for. The attributes (agreed Dec 2; the procedure is in handoff section 7b):
 - **audit:** required (a person reads it before the freeze), optional (reading it can only add assurance) or none;
-- **frozen:** yes or no. Every file except the agent's two is frozen: the audited commit is the repository's HEAD, `audit.sh`, `build.sh` and `run_agent.sh` stop if any of these files has uncommitted changes, and they take them from HEAD (`git archive`), so the judged and built trees hold the committed versions, with no build output or untracked file. Required and optional files are frozen. (Until Dec 3 a file check compared frozen files with the commit recorded in `AUDITED_COMMIT`; Dec 3–4 the human gave the audited hash as an argument; plan and reasons: `notes/sandbox-plan.md`.)
+- **frozen:** yes or no. A human-written file is frozen when its audit isn't none or it goes into a tree (the agent's copy, the judged trees, the build tree); so required and optional files are frozen. The audited commit is the repository's HEAD: `audit.sh`, `build.sh` and `run_agent.sh` stop unless every frozen file is in HEAD and has no uncommitted changes, and unless every tracked file is listed in `files.txt`. They build each tree by copying exactly its `files.txt` entries from this folder (the agent's files from the agent's folder), so no build output or untracked file gets in. (Until Dec 3 a file check compared frozen files with the commit recorded in `AUDITED_COMMIT`; Dec 3–4 the human gave the audited hash as an argument; until Dec 5 every tracked file was frozen and the trees were exported with `git archive`; plan and reasons: `notes/sandbox-plan.md`.)
 
 Humans (the user with Claude) write every frozen file before the freeze; the agent writes only its two files, after it, inside a sandbox (`run_agent.sh`).
 
@@ -22,11 +22,12 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
     - nothing in `Categorize.lean` has `@[implemented_by]` or `@[extern]`, which would make the compiled code differ from the proven definition.
   - `lean/lakefile.toml` (three libraries: `Toy`, `Challenge` and `Solution`; `autoImplicit` off), `lean/lake-manifest.json` (no dependencies) and `lean/lean-toolchain` (the pinned Lean version).
   - `lean/Toy.lean`: the `Toy` library's root; imports the spec and the implementation.
+  - `files.txt`: every tracked file here, with its owner, audit attribute and trees (above). It decides what the scripts check and copy, so a wrong line changes what is judged or built.
   - `audit.sh`: the proof audit, in four steps; see "How to audit". Needs Linux (`bwrap`) and srt. About 23 s on the placeholders (Dec 3); its comparator step took about 12 s, or 35 s with `--paranoid`, when measured on the prototype.
-  - `build.sh`: builds `build/libtoy.so` and `build/test_shim` from the same tree `audit.sh` judges, inside the sandbox.
-  - `run_agent.sh`: starts the agent's session (procedure step 8) inside the sandbox, on a copy of this folder outside the repository; logs the audited commit and Claude Code's version, and afterwards lists the files the agent changed outside its two (evidence, not verdict).
+  - `build.sh`: builds `build/libtoy.so` and `build/test_shim` inside the sandbox, in a tree holding the build's `files.txt` entries, with the same agent files `audit.sh` judges.
+  - `run_agent.sh`: starts the agent's session (procedure step 8) inside the sandbox, on a copy outside the repository holding the agent tree's files (`files.txt`); logs the audited commit and Claude Code's version, and afterwards lists the files the agent changed outside its own (evidence, not verdict).
   - `sandbox/judge.json` and `sandbox/agent.json`: the two srt profiles. The judge's: no network, writes only in its own folder, the user's home hidden except the Lean toolchain. The agent's: the same, plus Anthropic's API and `platform.claude.com`, and the Claude Code binaries.
-  - `sandbox/common.sh`: what the three scripts share: the pinned srt version, the agent's file list, building the judged tree, running a command in a profile. Its header explains the profiles (JSON has no comments).
+  - `sandbox/common.sh`: what the three scripts share: the pinned srt version, reading `files.txt`, the check against HEAD, building a tree, running a command in a profile. Its header explains the profiles (JSON has no comments).
   - `c/toy_shim.c`: a plain C API over the Lean export, so Python's `ctypes` doesn't need to know about Lean objects.
   - `expenses_lean.py`: the glue, and nothing else: a Python `categorize` that calls the Lean implementation through the shim. It enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), by calling `check_types`, and replaces surrogates with `U+FFFD`.
   - `boundary.py`: `check_types`, the Python type check (exact types). Part of the glue; the reference implementation imports it too (DRY). About 15 lines.
@@ -36,16 +37,18 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 - **Audit none, not frozen: written by the agent** (placeholders until the agent's session; procedure step 4). The comparator checks the proofs against the frozen statements, and `CheckChallenge.lean` checks the implementation mechanically.
   - `lean/Toy/Categorize.lean`: the implementation. For now a placeholder declaring `categorizeFFI` (its type and the export name `toy_categorize`) with a body that rejects every input, so the frozen files build and run. The implementation from the FFI experiment was deleted (in git history).
   - `lean/Solution.lean`: the proofs. For now only its imports.
+- **Audit none, frozen: in a tree, but nothing depends on reading them.**
+  - `SPEC-NOTES.md`: notes on `SPEC.md`: decisions D1–D6 with their reasons, changes from today's behaviour, what's out of scope, non-vacuity, and a note for the write-up. In the agent's copy, as background. A candidate for "audit optional", not decided.
+  - `c/test_shim.c`: a C driver for running the shim under valgrind. `build.sh` compiles it.
 - **Audit none, not frozen: notes and evidence.** Freezing them would force a re-audit for every update.
   - `README.md`: this file.
   - `expenses.py`: the host program, a small expense-report CLI that reads `sample.csv` and prints totals per category. It uses `categorize` from `categorize_ref.py`, or, with `--lean`, the glue's. Out of scope: no claim is made about it ("What is proven, trusted, or out of scope").
-  - `SPEC-NOTES.md`: notes on `SPEC.md`: decisions D1–D6 with their reasons, changes from today's behaviour, what's out of scope, non-vacuity, and a note for the write-up. A candidate for "audit optional", not decided.
   - `attacks.sh`: runs the whole `audit.sh` on sabotaged copies and an unchanged one, and checks each verdict (see Results). Takes `--paranoid` and passes it on to `audit.sh`. About 2 minutes, or 5 with `--paranoid` (measured Nov 28). Not runnable until the agent's session (no implementation or proofs exist before it); it runs next on the agent's final commit (procedure step 9). Out of date since Dec 3: written for the old `audit.sh` (no arguments, `AUDITED_COMMIT`, the file check); to rewrite in step 9. The frozen-file attacks (`edit-spec`, `edit-optional`, `new-file-under-lean`) become checks that an edit in the agent's copy leaves the verdict unchanged.
   - `attacks/`: the sabotages `attacks.sh` applies. `solution-*.lean` replaces `Solution.lean`; `*.diff` patches a file.
   - `sandbox_tests.sh`: runs shell commands inside each srt profile and checks that each forbidden action fails (writing the repository or the home folder, reading `~/.bashrc`, `~/.claude`, `~/.ssh`, the Windows drive, reaching other hosts) and each needed one works. 33 tests, about 11 s (Dec 3).
+  - `files_tests.sh`: checks that the scripts' check against HEAD and their tree building follow `files.txt`'s header: 47 cases on a throwaway clone (edited, staged, deleted or untracked frozen files; unlisted files; every format rule; frozen and agent dirs; symlinks). About 11 s, no srt or Lean (Dec 6).
   - `difftest.py`: a differential test of the Python `categorize` against the Lean one.
   - `sample.csv`: the example input.
-  - `c/test_shim.c`: a C driver for running the shim under valgrind.
 - The audited commit is not recorded in a file the scripts read: they use HEAD and print its hash, and the human compares it with their own record. A public record, if wanted, is a git tag.
 
 `categorize` was chosen because it has the same shape as `chooseAlgorithm` in the PyJWT model: an untrusted label (the declared category), a policy (the allow-list), and a decision that may reject.
@@ -78,9 +81,11 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 - `build.sh`:
   - you, after the verdict: builds `build/libtoy.so`, the library Python loads, from the tree the audit judged.
 - `run_agent.sh`:
-  - you, at step 8: starts the agent's session; afterwards it lists the files the agent changed outside its two.
+  - you, at step 8: starts the agent's session; afterwards it lists the files the agent changed outside its own.
 - `sandbox/common.sh`:
-  - sourced by `audit.sh`, `build.sh` and `run_agent.sh`: the srt version, the agent's file list, building the judged tree, running a command in a profile.
+  - sourced by `audit.sh`, `build.sh` and `run_agent.sh`: the srt version, reading `files.txt`, the check against HEAD, building a tree, running a command in a profile.
+- `files.txt`:
+  - `audit.sh`, `build.sh` and `run_agent.sh`, through `sandbox/common.sh`: which files must match HEAD, and which files go into each tree.
 - `sandbox/judge.json`:
   - `audit.sh` steps 3 and 4, and `build.sh`: the sandbox for building agent-written Lean. `sandbox_tests.sh` tests it.
 - `sandbox/agent.json`:
@@ -100,7 +105,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 
 ## Run it
 
-Run with the audited commit checked out: the scripts use HEAD, print its hash, and refuse to run if any frozen file (every tracked file here except the agent's two) has uncommitted changes. `AGENT` is a copy of this folder holding the agent's two files (`.` for this folder's own, e.g. the placeholders before the agent's session).
+Run with the audited commit checked out: the scripts use HEAD, print its hash, and refuse to run if any frozen file (`files.txt`) is missing from HEAD or has uncommitted changes, or a tracked file isn't listed. `AGENT` is a copy of this folder holding the agent's two files (`.` for this folder's own, e.g. the placeholders before the agent's session).
 
 ```sh
 ./build.sh $AGENT              # the library, from HEAD plus the agent's files
@@ -111,6 +116,7 @@ valgrind --leak-check=full ./build/test_shim
 ./audit.sh $AGENT --paranoid   # the proof audit (needs Linux: bwrap, srt)
 ./run_agent.sh RUN_DIR         # the agent's session, sandboxed; its copy is RUN_DIR/toy
 ./sandbox_tests.sh             # what the two sandbox profiles allow
+./files_tests.sh               # the check against HEAD and the trees follow files.txt
 ./attacks.sh                   # shows the audit can fail, and where (out of date: see above)
 ```
 
@@ -125,11 +131,11 @@ Three parts, all on one commit: the one you read. Record its hash yourself (`git
    - `lean/Challenge.lean`: each theorem states a claim from `Spec.lean` about `categorizeFFI`.
    - `CheckChallenge.lean`: its list `expected` must state the same theorems, and its four checks are commented.
    - `lean/comparator.json`: it must name every theorem in `Challenge.lean`, and permit only `propext`, `Quot.sound` and `Classical.choice`.
-   - `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain`, `lean/Toy.lean`, `audit.sh`, `sandbox/common.sh` and `sandbox/judge.json`.
+   - `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain`, `lean/Toy.lean`, `files.txt`, `audit.sh`, `sandbox/common.sh` and `sandbox/judge.json`.
    - Then run `./audit.sh AGENT --paranoid`, check that the `audited commit` it prints is the hash you recorded, and see `AUDIT PASSED (paranoid: …)`. Without the flag, only Lean's own kernel checks the proofs, which is faster and fine while working.
    - What `audit.sh` does:
-     1. stops if any frozen file in this folder (every tracked file except the agent's two) differs from HEAD, staged or not, so the judge that runs (`audit.sh`, `sandbox/common.sh`, `sandbox/judge.json`) and the files judged are the ones committed in HEAD;
-     2. builds two trees in a temporary folder, each this folder as in HEAD (`git archive`) plus the agent's two files. Every other file comes from HEAD, so the spec judged is the one you read, whatever the agent did to its own copy; and no build output or untracked file from any working copy is used;
+     1. stops unless every frozen file (`files.txt`) is in HEAD with no uncommitted changes, staged or not, and every tracked file is listed, so the judge that runs (`audit.sh`, `files.txt`, `sandbox/common.sh`, `sandbox/judge.json`) and the files judged are the ones you read, committed in HEAD;
+     2. builds two trees in a temporary folder, each holding exactly the `files.txt` entries for the judge's tree: the human-written ones copied from this folder, the agent's two from `AGENT`. So the spec judged is the one you read, whatever the agent did to its own copy, and no build output or untracked file is used;
      3. **`lake comparator`** (built into Lean 4.36), in the first tree: builds `Challenge` and `Solution` inside a `bwrap` sandbox, and checks that each theorem in `comparator.json` is proven in `Solution` with exactly the statement it has in `Challenge`, using only the permitted axioms, and that the kernel accepts the proof. `--paranoid` re-checks with five independent checkers;
      4. **`CheckChallenge.lean`**, in the second tree (so nothing built in step 3 is reused): the checks the comparator doesn't do (see "What's here").
    - Steps 3 and 4 build agent-written Lean, and building Lean runs code (`#eval`, macros), so both run inside srt with `sandbox/judge.json`: no network, writes only in the tree.
@@ -209,6 +215,7 @@ The three words as defined in handoff section 6, "Proven, trusted, out of scope"
   - srt 1.0.0 (`@anthropic-ai/sandbox-runtime`, pinned in `sandbox/common.sh`) and bwrap underneath: that the profiles in `sandbox/` are enforced. `sandbox_tests.sh` tests the main cases; it doesn't prove there's no way out.
   - The process: that HEAD, when `audit.sh` runs, is the commit the user read; the user compares the hash it prints with their own record.
 - **Out of scope** (no claim, no audit, not frozen): the rest of the Python program, `expenses.py`: reading the CSV, the totals, the report, and what it does with `categorize`'s result. The agent could change it without failing the audit, and that changes no guarantee.
+  - Also out of scope: running time and memory use. `SPEC.md` requires every call to terminate ("fate") but sets no bound on how long it takes or how much memory it uses, so a slow implementation, or a slow call on a long input, breaks no claim. Why, and what bounding them in Lean would take: `notes/complexity.md`.
 - **Running out of memory** (`SPEC.md`, "fate", before "Behaviour"): the spec allows a stop or a reject of an unlisted kind (e.g. `MemoryError`), and requires every accept, and every reject of a listed kind, to be as specified, so running out of memory can never cause a wrong accept. Trusted, not proven (Lean's logic has no notion of memory): it rests on the shim, which stops the process with `abort()` if its `malloc` fails; on Lean's runtime, which (unverified, from memory) stops the process when its own allocations fail; and on Python, which raises `MemoryError`. Decided Dec 2 (the user), over two alternatives for the shim: returning the reject code (it would report a reject Lean never decided, with no message) or a separate code that the glue turns into `MemoryError` (about 3 more lines to audit, for no stronger guarantee).
 - **Evidence, not part of the running program:** `categorize_ref.py` (audit optional, frozen) and `difftest.py`, for what the claims leave open (message texts) and for the wiring.
 

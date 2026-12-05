@@ -3,8 +3,10 @@
 # srt with sandbox/agent.json. Plan and reasons: notes/sandbox-plan.md.
 #
 # Usage: ./run_agent.sh RUN_DIR [CLAUDE_ARGS...]
-#   The agent's copy is this folder as in HEAD, the audited commit; like
-#   audit.sh, it stops if any frozen file differs from HEAD.
+#   The agent's copy holds the files.txt entries for the "agent" tree, from
+#   this folder (the agent entries as placeholders); like audit.sh, it stops
+#   if any frozen file differs from HEAD, the audited commit, or a tracked
+#   file isn't listed.
 #   RUN_DIR       a new folder (it must not exist), outside this repository.
 #                 After the session it holds:
 #                   toy/            the agent's copy, all writable; judge it with
@@ -27,7 +29,6 @@ fi
 RUN="$1"; shift
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REL="$(git -C "$HERE" rev-parse --show-prefix)"     # this folder, relative to the repo root
 source "$HERE/sandbox/common.sh"
 
 check_srt
@@ -47,7 +48,7 @@ case "$RUN/" in
   "$(git -C "$HERE" rev-parse --show-toplevel)/"*) echo "RUN_DIR must be outside this repository"; exit 1 ;;
 esac
 
-export_toy "$COMMIT" "$RUN/toy"
+build_tree agent "$RUN/toy"
 mkdir "$RUN/claude-config"
 install -m 600 "$HOME/.claude/.credentials.json" "$RUN/claude-config/.credentials.json"
 trap 'rm -f "$RUN/claude-config/.credentials.json"' EXIT
@@ -63,9 +64,11 @@ in_sandbox "$HERE/sandbox/agent.json" "$RUN" \
 echo "claude code exited with $STATUS"
 
 # Evidence, not verdict: files the agent added, changed or removed outside its
-# own two (build output excluded). The verdict ignores them (audit.sh, step 2).
-mkdir "$RUN/.audited"
-export_toy "$COMMIT" "$RUN/.audited"
-echo "== files changed outside the agent's two:"
+# own (build output excluded). The verdict ignores them (audit.sh, step 2).
+# .audited is the agent's tree with the agent's files taken from its copy, so
+# only changes outside them differ.
+( build_tree agent "$RUN/.audited" "$RUN/toy" ) \
+  || echo "(the agent's files couldn't all be copied, so they may show below too)"
+echo "== files changed outside the agent's own:"
 (cd "$RUN" && { diff -rq -x .lake -x build -x __pycache__ .audited toy || true; } \
-  | grep -v -F -e "${AGENT_FILES[0]} differ" -e "${AGENT_FILES[1]} differ" || echo "none")
+  | grep . || echo "none")

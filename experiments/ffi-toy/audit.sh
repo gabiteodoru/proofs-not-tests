@@ -2,9 +2,10 @@
 # Audit: required, frozen. The proof audit for the toy.
 #
 # Usage: ./audit.sh AGENT_DIR [--paranoid]
-#   AGENT_DIR     a copy of this folder holding the agent's two files,
-#                 lean/Toy/Categorize.lean and lean/Solution.lean. Nothing else
-#                 is read from it. "." judges this folder's own two files.
+#   AGENT_DIR     a copy of this folder holding the agent's files (the agent
+#                 entries in files.txt: lean/Toy/Categorize.lean and
+#                 lean/Solution.lean). Nothing else is read from it. "." judges
+#                 this folder's own agent files.
 #   --paranoid    also re-check the proofs with five independent kernels (about
 #                 35 s instead of about 12 s). Use it for a real audit.
 #
@@ -12,12 +13,12 @@
 # read checked out, and compare the hash it prints with your record.
 #
 # Steps (plan and reasons: notes/sandbox-plan.md):
-#   1. no frozen file in this folder (every tracked file but the agent's two)
-#      differs from HEAD, staged or not, so the judge that runs and the files
+#   1. every frozen file (files.txt) is in HEAD and unchanged, staged or not,
+#      and every tracked file is listed, so the judge that runs and the files
 #      judged are the ones committed in HEAD;
-#   2. two trees, each this folder as in HEAD plus the agent's two files.
-#      Every other file comes from HEAD, not from this folder, so no build
-#      output or untracked file gets in;
+#   2. two trees, each holding only the files.txt entries for the "judge"
+#      tree: the human ones from this folder, the agent ones from AGENT_DIR.
+#      No other file, build output or untracked file gets in;
 #   3. lake comparator, in tree a: Solution.lean proves Challenge.lean's
 #      theorems, using only the axioms permitted in comparator.json;
 #   4. CheckChallenge.lean, in tree b (fresh, so nothing built in step 3 is
@@ -37,20 +38,18 @@ case "${2:-}" in
 esac
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REL="$(git -C "$HERE" rev-parse --show-prefix)"     # this folder, relative to the repo root
 source "$HERE/sandbox/common.sh"
 
 # 1. The audited judge and files.
 check_srt
 check_clean
 echo "audited commit: $COMMIT"
-echo "agent's files:  $(realpath "$AGENT")"
+echo "agent's folder: $(realpath "$AGENT")"
 
 # 2. Two trees.
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 for t in a b; do
-  export_toy "$COMMIT" "$WORK/$t"
-  copy_agent_files "$AGENT" "$WORK/$t"
+  build_tree judge "$WORK/$t" "$AGENT"
 done
 
 # 3. The comparator.
