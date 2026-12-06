@@ -29,7 +29,10 @@ SPEC.md                   human required agent
 lean/Toy/Spec.lean        human required agent,judge,build
 lean/Challenge.lean       human required agent,judge
 lean/comparator.json      human required agent,judge
-CheckChallenge.lean       human required agent,judge
+lean/Binding.lean         human required agent,judge
+lean/comparator-binding.json human required agent,judge
+lean/Toy/Export.lean      human required agent,judge,build
+CheckImplementation.lean  human required agent,judge,build
 lean/lakefile.toml        human required agent,judge,build
 lean/lake-manifest.json   human required agent,judge,build
 lean/lean-toolchain       human required agent,judge,build
@@ -55,5 +58,6 @@ attacks.sh                human none     -
 attacks/                  human none     -
 sandbox_tests.sh          human none     -
 files_tests.sh            human none     -
+allowlist_tests.sh        human none     -
 difftest.py               human none     -
 sample.csv                human none     -

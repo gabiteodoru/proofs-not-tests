@@ -11,3 +11,6 @@ name = "Challenge"
 
 [[lean_lib]]
 name = "Solution"
+
+[[lean_lib]]
+name = "Binding"  # built only by `lake comparator --config comparator-binding.json`

@@ -6,5 +6,6 @@
     "Toy.c2Reachable", "Toy.c3AcceptReachable", "Toy.c3RejectReachable",
     "Toy.c4AcceptReachable", "Toy.c4RejectReachable"
   ],
+  "definition_names": ["Toy.categorizeFFI"],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
 }

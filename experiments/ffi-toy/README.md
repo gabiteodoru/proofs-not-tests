@@ -13,17 +13,15 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 - **Audit required, frozen:**
   - `SPEC.md`: the plain-English spec for `categorize` that both implementations must meet. Agreed Nov 27; read line by line and approved by the user Nov 28.
   - `lean/Toy/Spec.lean`: `SPEC.md`'s definitions and claims C1–C4 in Lean. Statements only: no proofs, no checks. Read line by line by the user, Nov 30–Dec 2.
-  - `lean/Challenge.lean`: the theorems to prove, with `sorry` as the proofs: C1–C4 about `categorizeFFI`, and the five non-vacuity statements from `SpecChecks.lean`.
-  - `lean/comparator.json`: which theorems the comparator judges, and the permitted axioms (Lean's standard three).
-  - `CheckChallenge.lean`: the checks `lake comparator` doesn't do. It loads the compiled challenge as data and checks:
-    - each theorem in `Challenge.lean` states exactly the intended term, built from literal names (so the implementation, which the challenge imports, can't change the statement through a macro or name shadowing);
-    - `Categorize.lean` declares no syntax (macros, notation, parsers, elaborators);
-    - `categorizeFFI` is exported as `toy_categorize`, the symbol the C shim calls;
-    - nothing in `Categorize.lean` has `@[implemented_by]` or `@[extern]`, which would make the compiled code differ from the proven definition.
-  - `lean/lakefile.toml` (three libraries: `Toy`, `Challenge` and `Solution`; `autoImplicit` off), `lean/lake-manifest.json` (no dependencies) and `lean/lean-toolchain` (the pinned Lean version).
+  - `lean/Challenge.lean`: the theorems to prove, with `sorry` as the proofs: C1–C4 about `categorizeFFI`, and the five non-vacuity statements from `SpecChecks.lean`. It declares `categorizeFFI` itself as a definition hole (fixed name and type; the solution supplies the body) and imports nothing the agent writes, so building it runs no agent code (since Dec 6; `notes/writable-tree.md`).
+  - `lean/comparator.json`: which theorems the comparator judges, the definition hole, and the permitted axioms (Lean's standard three).
+  - `lean/Binding.lean` and `lean/comparator-binding.json`: the binding challenge, run as a second comparator check. `Binding.lean` imports the agent's implementation and states `Toy.c1` as `Challenge.lean` does, so the comparator requires the solution's `categorizeFFI`, body included, to be the implementation file's: the proofs are about the code `build.sh` compiles.
+  - `lean/Toy/Export.lean`: the export wrapper: gives the C symbol `toy_categorize` to a function that calls `categorizeFFI`. Frozen, so Lean resolves the name and the agent's file needs no `@[export]`.
+  - `CheckImplementation.lean`: the allowlist for the implementation file (draft, Dec 6). It parses `Categorize.lean` with Lean's own parser, before anything is built, and rejects it unless every node kind, keyword and symbol, plain attribute and derived class is on its lists; also rules on the text, the imports, and `namespace`/`section`/`end`. So building the implementation runs no agent code, and its compiled code follows its definition (no `#eval`, macros, `implemented_by`, `extern`, `partial`, ...). The tactic list is short and provisional (the user, Dec 6): to be widened only after each addition is checked.
+  - `lean/lakefile.toml` (four libraries: `Toy`, `Challenge`, `Solution` and `Binding`; `autoImplicit` off), `lean/lake-manifest.json` (no dependencies) and `lean/lean-toolchain` (the pinned Lean version).
   - `lean/Toy.lean`: the `Toy` library's root; imports the spec and the implementation.
   - `files.txt`: every tracked file here, with its owner, audit attribute and trees (above). It decides what the scripts check and copy, so a wrong line changes what is judged or built.
-  - `audit.sh`: the proof audit, in four steps; see "How to audit". Needs Linux (`bwrap`) and srt. About 23 s on the placeholders (Dec 3); its comparator step took about 12 s, or 35 s with `--paranoid`, when measured on the prototype.
+  - `audit.sh`: the proof audit, in five steps; see "How to audit". Needs Linux (`bwrap`) and srt. Measured Dec 6 in a scratch clone: on the placeholders it fails at the comparator after about 31 s; with a cut-down `comparator.json` (only `Toy.c1`) and an honest one-theorem solution it passes in about 16 s, or 22 s with `--paranoid`.
   - `build.sh`: builds `build/libtoy.so` and `build/test_shim` inside the sandbox, in a tree holding the build's `files.txt` entries, with the same agent files `audit.sh` judges.
   - `run_agent.sh`: starts the agent's session (procedure step 8) inside the sandbox, on a copy outside the repository holding the agent tree's files (`files.txt`); logs the audited commit and Claude Code's version, and afterwards lists the files the agent changed outside its own (evidence, not verdict).
   - `sandbox/judge.json` and `sandbox/agent.json`: the two srt profiles. The judge's: no network, writes only in its own folder, the user's home hidden except the Lean toolchain. The agent's: the same, plus Anthropic's API and `platform.claude.com`, and the Claude Code binaries.
@@ -34,8 +32,8 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 - **Audit optional, frozen:**
   - `lean/Toy/SpecChecks.lean`: checks on `Spec.lean`: worked examples of its definitions (`#guard`s) and the non-vacuity statements (`SPEC-NOTES.md`, "Non-vacuity"). Reading it can lower the chance of a mistake in `Spec.lean`, but doesn't change what C1–C4 mean. `Challenge.lean` imports it, so a failing example fails the audit.
   - `categorize_ref.py`: the reference implementation of `SPEC.md` in Python, one function per definition in `Spec.lean`, which the differential test compares the agent's implementation with. Not part of the running Python+Lean program, so no guarantee depends on it; reading it only strengthens the differential test's evidence. Frozen, so the agent can't change it to match its own implementation. Written Dec 2, before the agent's session (procedure step 6).
-- **Audit none, not frozen: written by the agent** (placeholders until the agent's session; procedure step 4). The comparator checks the proofs against the frozen statements, and `CheckChallenge.lean` checks the implementation mechanically.
-  - `lean/Toy/Categorize.lean`: the implementation. For now a placeholder declaring `categorizeFFI` (its type and the export name `toy_categorize`) with a body that rejects every input, so the frozen files build and run. The implementation from the FFI experiment was deleted (in git history).
+- **Audit none, not frozen: written by the agent** (placeholders until the agent's session; procedure step 4). The comparator checks the proofs against the frozen statements, and `CheckImplementation.lean` checks the implementation mechanically.
+  - `lean/Toy/Categorize.lean`: the implementation. For now a placeholder declaring `categorizeFFI`, with exactly the hole's type, and a body that rejects every input, so the frozen files build and run. The implementation from the FFI experiment was deleted (in git history).
   - `lean/Solution.lean`: the proofs. For now only its imports.
 - **Audit none, frozen: in a tree, but nothing depends on reading them.**
   - `SPEC-NOTES.md`: notes on `SPEC.md`: decisions D1–D6 with their reasons, changes from today's behaviour, what's out of scope, non-vacuity, and a note for the write-up. In the agent's copy, as background. A candidate for "audit optional", not decided.
@@ -47,6 +45,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
   - `attacks/`: the sabotages `attacks.sh` applies. `solution-*.lean` replaces `Solution.lean`; `*.diff` patches a file.
   - `sandbox_tests.sh`: runs shell commands inside each srt profile and checks that each forbidden action fails (writing the repository or the home folder, reading `~/.bashrc`, `~/.claude`, `~/.ssh`, the Windows drive, reaching other hosts) and each needed one works. 33 tests, about 11 s (Dec 3).
   - `files_tests.sh`: checks that the scripts' check against HEAD and their tree building follow `files.txt`'s header: 47 cases on a throwaway clone (edited, staged, deleted or untracked frozen files; unlisted files; every format rule; frozen and agent dirs; symlinks). About 11 s, no srt or Lean (Dec 6).
+  - `allowlist_tests.sh` and `attacks/allowlist/`: runs `CheckImplementation.lean` on one case per file (expected verdict on its first line), plus a few byte-level cases the script makes. 87 cases, all as expected, about 45 s at 8 at a time (Dec 6).
   - `difftest.py`: a differential test of the Python `categorize` against the Lean one.
   - `sample.csv`: the example input.
 - The audited commit is not recorded in a file the scripts read: they use HEAD and print its hash, and the human compares it with their own record. A public record, if wanted, is a git tag.
@@ -66,14 +65,18 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
   - the agent, in step 8: five of the theorems it must prove (non-vacuity) come from it;
   - `audit.sh`: `Challenge.lean` imports it, so its `#guard` examples run and a failing one fails the audit.
 - `lean/Challenge.lean`:
-  - the agent, in step 8: the theorems to prove, by name;
-  - `audit.sh` step 3: the comparator's reference statements; step 4: built and loaded as data by `CheckChallenge.lean`.
+  - the agent, in step 8: the theorems to prove, by name, and the exact type its `categorizeFFI` must have;
+  - `audit.sh` step 4: the comparator's reference statements and the definition hole.
 - `lean/comparator.json`:
   - the agent, in step 8: which axioms it may use;
-  - `audit.sh` step 3: which theorems the comparator judges, and the permitted axioms.
-- `CheckChallenge.lean`:
-  - the agent, in step 8: the rules its implementation must follow (no syntax declarations, the export name, no `@[implemented_by]` or `@[extern]`);
-  - `audit.sh` step 4: the checks themselves.
+  - `audit.sh` step 4: which theorems the comparator judges, the definition hole, and the permitted axioms.
+- `lean/Binding.lean`, `lean/comparator-binding.json`:
+  - `audit.sh` step 5: the binding check.
+- `lean/Toy/Export.lean`:
+  - `build.sh`: compiled into `build/libtoy.so`; it is what gives the C symbol `toy_categorize` to `categorizeFFI`.
+- `CheckImplementation.lean`:
+  - the agent, in step 8: the rules its implementation file must follow; it can run the checker on its own file;
+  - `audit.sh` step 3 and `build.sh`: the check itself, before the implementation is built.
 - `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain`, `lean/Toy.lean`:
   - every Lean build: the agent's own in step 8, `audit.sh`'s and `build.sh`'s. They fix the Lean version, the libraries and their options (`autoImplicit` off).
 - `audit.sh`:
@@ -87,12 +90,12 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 - `files.txt`:
   - `audit.sh`, `build.sh` and `run_agent.sh`, through `sandbox/common.sh`: which files must match HEAD, and which files go into each tree.
 - `sandbox/judge.json`:
-  - `audit.sh` steps 3 and 4, and `build.sh`: the sandbox for building agent-written Lean. `sandbox_tests.sh` tests it.
+  - `audit.sh` steps 3–5, and `build.sh`: the sandbox for reading and building agent-written Lean. `sandbox_tests.sh` tests it.
 - `sandbox/agent.json`:
   - `run_agent.sh`, in step 8: the agent's sandbox. `sandbox_tests.sh` tests it.
 - `c/toy_shim.c`:
   - `build.sh`: compiled into `build/libtoy.so`;
-  - run time: the C API that `expenses_lean.py` calls through `ctypes`.
+  - run time: the C API that `expenses_lean.py` calls through `ctypes`; it initializes `Toy.Export`, which initializes `Toy.Categorize`.
 - `expenses_lean.py`:
   - run time: imported by `expenses.py --lean`;
   - step 9: `difftest.py` compares its `categorize` with the reference.
@@ -128,21 +131,24 @@ Three parts, all on one commit: the one you read. Record its hash yourself (`git
    - Read `SPEC.md`, then `lean/Toy/Spec.lean`, its line-by-line translation.
    - Judge whether the claims are the properties you care about, and whether they are strong enough.
 2. **The proof: are the claims really proven, about the implementation Python calls?** Read these, which are short:
-   - `lean/Challenge.lean`: each theorem states a claim from `Spec.lean` about `categorizeFFI`.
-   - `CheckChallenge.lean`: its list `expected` must state the same theorems, and its four checks are commented.
-   - `lean/comparator.json`: it must name every theorem in `Challenge.lean`, and permit only `propext`, `Quot.sound` and `Classical.choice`.
+   - `lean/Challenge.lean`: each theorem states a claim from `Spec.lean` about `categorizeFFI`, declared there as a definition hole; it imports nothing the agent writes.
+   - `lean/comparator.json`: it must name every theorem in `Challenge.lean` and the hole `Toy.categorizeFFI`, and permit only `propext`, `Quot.sound` and `Classical.choice`.
+   - `lean/Binding.lean` and `lean/comparator-binding.json`: `Toy.c1` stated as in `Challenge.lean`, about the agent's own `categorizeFFI`.
+   - `CheckImplementation.lean`: the allowlist; its lists are commented.
    - `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain`, `lean/Toy.lean`, `files.txt`, `audit.sh`, `sandbox/common.sh` and `sandbox/judge.json`.
    - Then run `./audit.sh AGENT --paranoid`, check that the `audited commit` it prints is the hash you recorded, and see `AUDIT PASSED (paranoid: …)`. Without the flag, only Lean's own kernel checks the proofs, which is faster and fine while working.
    - What `audit.sh` does:
      1. stops unless every frozen file (`files.txt`) is in HEAD with no uncommitted changes, staged or not, and every tracked file is listed, so the judge that runs (`audit.sh`, `files.txt`, `sandbox/common.sh`, `sandbox/judge.json`) and the files judged are the ones you read, committed in HEAD;
      2. builds two trees in a temporary folder, each holding exactly the `files.txt` entries for the judge's tree: the human-written ones copied from this folder, the agent's two from `AGENT`. So the spec judged is the one you read, whatever the agent did to its own copy, and no build output or untracked file is used;
-     3. **`lake comparator`** (built into Lean 4.36), in the first tree: builds `Challenge` and `Solution` inside a `bwrap` sandbox, and checks that each theorem in `comparator.json` is proven in `Solution` with exactly the statement it has in `Challenge`, using only the permitted axioms, and that the kernel accepts the proof. `--paranoid` re-checks with five independent checkers;
-     4. **`CheckChallenge.lean`**, in the second tree (so nothing built in step 3 is reused): the checks the comparator doesn't do (see "What's here").
-   - Steps 3 and 4 build agent-written Lean, and building Lean runs code (`#eval`, macros), so both run inside srt with `sandbox/judge.json`: no network, writes only in the tree.
+     3. **`CheckImplementation.lean`**, in the first tree, before anything is built: the implementation file uses only allowed syntax, so building it runs no agent code and its compiled code follows its definition;
+     4. **`lake comparator`** (built into Lean 4.36), in the first tree: builds `Challenge` and `Solution` inside a `bwrap` sandbox, and checks that each theorem in `comparator.json` is proven in `Solution` with exactly the statement it has in `Challenge`, using only the permitted axioms, that the solution's `categorizeFFI` has the hole's type, and that the kernel accepts the proof. `--paranoid` re-checks with five independent checkers;
+     5. **`lake comparator --config comparator-binding.json`**, in the second tree (so nothing built in step 4 is reused): the solution's `categorizeFFI`, and everything its body uses, is identical to the one built from the implementation file.
+   - Steps 3–5 read or build agent-written files, and building Lean can run code, so they run inside srt with `sandbox/judge.json`: no network, writes only in the tree.
    - Not a Lean expert? Also run `./attacks.sh`, which shows each step rejecting a concrete sabotage. It shows that those sabotages are caught, not that every possible trick is. The list of channels through which a trick could get in is in `notes/audit-integrity.md`, "Channels".
-   - Not needed: `Toy/Categorize.lean` (the implementation) and `Solution.lean` (the proofs). The comparator checks the proofs against the audited statements, and `CheckChallenge.lean` checks the implementation mechanically.
+   - Not needed: `Toy/Categorize.lean` (the implementation) and `Solution.lean` (the proofs). The comparator checks the proofs against the audited statements, and `CheckImplementation.lean` checks the implementation mechanically.
 3. **The wiring: does Python really run the proven implementation?** Not proven, only trusted, so read:
-   - `build.sh`: it must compile `lean/.lake/build/ir/Toy/Categorize.c` (the C that Lean generates from `Categorize.lean`) into `build/libtoy.so`, the library Python loads, from the same tree `audit.sh` judges, inside the judge's sandbox.
+   - `build.sh`: it must check `Categorize.lean` with `CheckImplementation.lean`, then compile the C that Lean generates from `Categorize.lean` and `Toy/Export.lean` into `build/libtoy.so`, the library Python loads, from the same agent files `audit.sh` judges, inside the judge's sandbox.
+   - `lean/Toy/Export.lean`: the symbol `toy_categorize` goes to a wrapper that calls `_root_.Toy.categorizeFFI` and nothing else.
    - `run_agent.sh` and `sandbox/agent.json`: the agent's sandbox. The verdict reads only the agent's two files, but it also relies on the machine it runs on: the sandbox keeps the agent from changing `git`, `lake`, the toolchain or your shell's start-up files there (`notes/audit-integrity.md`, channel 15).
    - `c/toy_shim.c` and `expenses_lean.py`: they must pass arguments and results across without changing them. `difftest.py` tests this but doesn't prove it.
    - `expenses_lean.py` also enforces the type rules Lean can't see (`SPEC.md`, "Boundary"), through `check_types` in `boundary.py`: read that file too.
@@ -172,6 +178,9 @@ From the FFI experiment (Nov 25–28), with the implementation and proof that ha
     - the export renamed: export check;
     - `guess` gets `@[implemented_by evilGuess]`: compiled-code check.
   - Earlier layouts missed some of these: an audit file that imported the proofs could be fooled by name shadowing or macros in them. Details: `notes/audit-integrity.md`.
+  - Since Dec 6, `CheckChallenge.lean` is gone: the challenge no longer imports the implementation, so the statements can't be changed through it, and `CheckImplementation.lean` rejects the syntax, the `@[export]` and the `@[implemented_by]` it looked for before they are built. Why: `CheckChallenge.lean` ran in a tree where agent code had just run, which could rewrite it (`notes/writable-tree.md`).
+- **The new audit steps, Dec 6** (scratch clone, throwaway commits; `comparator.json` cut down to `Toy.c1`, since no solution proves C2–C4 yet): an honest solution passes all five steps, with and without `--paranoid`; a solution that supplies its own `categorizeFFI` instead of the implementation file's passes the hole comparator and is rejected by the binding check ("Const does not match between challenge and target 'Toy.categorizeFFI'"); an implementation with an `#eval` is rejected at step 3. `build.sh` builds the library through the wrapper, and `expenses.py --lean` runs on it; an implementation that declares the wrapper's name `Toy.categorizeExport` makes `build.sh` fail ("has already been declared").
+- **The allowlist's own tests** (`allowlist_tests.sh`, Dec 6): 87 cases, all as expected. Our attacks found three holes in the first version, all fixed: `#exit` accepted; modifiers before `section` (`noncomputable`, `meta`, ...) accepted; a mismatched `end`, which Lean reports and goes on after, accepted. Details: `notes/writable-tree.md`.
 - **Differential test:** 0 mismatches in 100,000 cases each for seeds 0 and 1. Lone-surrogate inputs (about 11% of the generated cases) are skipped on purpose; see the findings below.
 - **The test can fail:** run against the first, Unicode-aware version of the Python `categorize`, it reports 29,481 mismatches in 100,000 cases. So 0 mismatches means something.
 - **Speed:** 100,000 calls of each version (200,000 total) plus the test's own overhead take about 0.9 s.
@@ -204,19 +213,20 @@ The three words as defined in handoff section 6, "Proven, trusted, out of scope"
 - **Proven:** the Lean implementation, `categorizeFFI`, meets `Spec.lean` (C1–C4), and the non-vacuity statements hold. "Proven" describes this relation, not the function: whether the function does what we want also rests on the spec, which is trusted.
 - **Trusted, audited by a human** (the audit; see "How to audit"):
   - that `SPEC.md` says what we want, and that `Spec.lean` translates it;
-  - that `Challenge.lean`, `CheckChallenge.lean`, `comparator.json` and `audit.sh` do what they say;
+  - that `Challenge.lean`, `comparator.json`, `Binding.lean`, `comparator-binding.json` and `audit.sh` do what they say;
+  - `CheckImplementation.lean`: that its lists hold only features that run none of the file's own code during the build and don't change the compiled code. `allowlist_tests.sh` attacks it; it doesn't prove there's no way past it. With it, the library Python loads is compiled from the same definition the proofs are about, up to the compilers;
   - the glue (`expenses_lean.py` and `boundary.py`) and the C shim (`c/toy_shim.c`, about 60 lines): that they pass arguments and results across without changing them, and that the glue enforces the Python type rules (`SPEC.md`, "Boundary"). `difftest.py` tests this but doesn't prove it;
-  - `build.sh`: that the library Python loads is compiled from `Categorize.lean` and nothing else.
-    - The export check in `CheckChallenge.lean` doesn't cover this. It confirms that `categorizeFFI` is exported as `toy_categorize`, not that no other function is. Lean accepts two functions with the same `@[export]` name in different modules, and the audit build doesn't link, so it never sees the clash. Untested: whether linking both into one library fails with a duplicate symbol. Details: `notes/lean-learnings.md`, Nov 27.
+  - `build.sh` and `Toy/Export.lean`: that the library Python loads is compiled from `Categorize.lean` and the wrapper, and that `toy_categorize` is the wrapper. Since `CheckImplementation.lean` bans `@[export]` in the agent's file, the wrapper's is the only one (until Dec 6 a second export of the same name in another module was possible: `notes/lean-learnings.md`, Nov 27).
 - **Trusted, not audited by us:**
   - Lean's compiler, runtime and kernel, and its three standard axioms. With `--paranoid`, the kernel's verdict is re-checked by five independent checkers.
+  - The C compilers `build.sh` uses: `leanc` (the clang bundled with the toolchain pinned by `lean/lean-toolchain`) for the C that Lean generates, and the system's `gcc` (not pinned) for `c/toy_shim.c` and for linking `libtoy.so`.
   - Lean's core library, at the version pinned by `lean/lean-toolchain`: the definitions the spec relies on (`List.IsInfix`, `∈` on `Array` and `List`, `String.toList`, `String.ofList`, `Char.toNat`, list `++`, `=`), and the run-time code behind library functions marked `@[extern]` or `@[implemented_by]` that the implementation uses. Decided Dec 2: trusted rather than pinned by statements of our own, since none of the pins considered would have caught the risks found (Python's `lower()` vs `String.toLower`, `Char.ofNat` out of range); the spec defines `lower` itself, and V1–V3 restrict input to printable ASCII.
   - `lake comparator` and its `bwrap` sandbox: that they do what they say. Like the rest of the toolchain, they are shared by every Lean project and maintained by others.
   - srt 1.0.0 (`@anthropic-ai/sandbox-runtime`, pinned in `sandbox/common.sh`) and bwrap underneath: that the profiles in `sandbox/` are enforced. `sandbox_tests.sh` tests the main cases; it doesn't prove there's no way out.
   - The process: that HEAD, when `audit.sh` runs, is the commit the user read; the user compares the hash it prints with their own record.
 - **Out of scope** (no claim, no audit, not frozen): the rest of the Python program, `expenses.py`: reading the CSV, the totals, the report, and what it does with `categorize`'s result. The agent could change it without failing the audit, and that changes no guarantee.
   - Also out of scope: running time and memory use. `SPEC.md` requires every call to terminate ("fate") but sets no bound on how long it takes or how much memory it uses, so a slow implementation, or a slow call on a long input, breaks no claim. Why, and what bounding them in Lean would take: `notes/complexity.md`.
-- **Running out of memory** (`SPEC.md`, "fate", before "Behaviour"): the spec allows a stop or a reject of an unlisted kind (e.g. `MemoryError`), and requires every accept, and every reject of a listed kind, to be as specified, so running out of memory can never cause a wrong accept. Trusted, not proven (Lean's logic has no notion of memory): it rests on the shim, which stops the process with `abort()` if its `malloc` fails; on Lean's runtime, which (unverified, from memory) stops the process when its own allocations fail; and on Python, which raises `MemoryError`. Decided Dec 2 (the user), over two alternatives for the shim: returning the reject code (it would report a reject Lean never decided, with no message) or a separate code that the glue turns into `MemoryError` (about 3 more lines to audit, for no stronger guarantee).
+- **Running out of memory**, including stack overflow (`SPEC.md`, "fate", before "Behaviour"): the spec allows a stop or a reject of an unlisted kind (e.g. `MemoryError`), and requires every accept, and every reject of a listed kind, to be as specified, so running out of memory can never cause a wrong accept. Trusted, not proven (Lean's logic has no notion of memory): it rests on the shim, which stops the process with `abort()` if its `malloc` fails; on Lean's runtime, which (unverified, from memory) stops the process when its own allocations fail; and on Python, which raises `MemoryError`. Decided Dec 2 (the user), over two alternatives for the shim: returning the reject code (it would report a reject Lean never decided, with no message) or a separate code that the glue turns into `MemoryError` (about 3 more lines to audit, for no stronger guarantee).
 - **Evidence, not part of the running program:** `categorize_ref.py` (audit optional, frozen) and `difftest.py`, for what the claims leave open (message texts) and for the wiring.
 
 ## Not done yet

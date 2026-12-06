@@ -19,12 +19,20 @@
 #   2. two trees, each holding only the files.txt entries for the "judge"
 #      tree: the human ones from this folder, the agent ones from AGENT_DIR.
 #      No other file, build output or untracked file gets in;
-#   3. lake comparator, in tree a: Solution.lean proves Challenge.lean's
-#      theorems, using only the axioms permitted in comparator.json;
-#   4. CheckChallenge.lean, in tree b (fresh, so nothing built in step 3 is
-#      reused): the checks the comparator doesn't do.
-# Steps 3 and 4 build agent-written Lean, and building Lean runs code, so they
-# run inside srt with sandbox/judge.json: no network, writes only in the tree.
+#   3. CheckImplementation.lean, in tree a, before anything is built: the
+#      implementation file uses only allowed syntax, so building it runs no
+#      agent code and the compiled code follows the definition;
+#   4. lake comparator, in tree a: Solution.lean proves Challenge.lean's
+#      theorems, using only the axioms permitted in comparator.json.
+#      Challenge.lean imports no agent file, so its statements are elaborated
+#      before any agent code runs; Toy.categorizeFFI is a definition hole;
+#   5. lake comparator with comparator-binding.json, in tree b (fresh, so
+#      nothing built in step 4 is reused): the solution's Toy.categorizeFFI is
+#      the implementation file's, so the proofs are about the code build.sh
+#      compiles (lean/Binding.lean).
+# Steps 3-5 read or build agent-written files, so they run inside srt with
+# sandbox/judge.json: no network, writes only in the tree. (Notes:
+# notes/writable-tree.md.)
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -52,13 +60,18 @@ for t in a b; do
   build_tree judge "$WORK/$t" "$AGENT"
 done
 
-# 3. The comparator.
+# 3. The allowlist, on the implementation file.
+echo "== CheckImplementation.lean"
+in_sandbox "$HERE/sandbox/judge.json" "$WORK/a" \
+  "lean --run CheckImplementation.lean lean/Toy/Categorize.lean"
+
+# 4. The comparator: the proofs.
 echo "== lake comparator $PARANOID"
 in_sandbox "$HERE/sandbox/judge.json" "$WORK/a" "cd lean && lake comparator $PARANOID"
 
-# 4. Checks on the challenge, loaded as data.
-echo "== CheckChallenge.lean"
+# 5. The comparator again: the binding.
+echo "== lake comparator --config comparator-binding.json"
 in_sandbox "$HERE/sandbox/judge.json" "$WORK/b" \
-  "cd lean && lake build --quiet Challenge && lake env lean --run ../CheckChallenge.lean"
+  "cd lean && lake comparator --config comparator-binding.json"
 
 echo "AUDIT PASSED ($MODE)"

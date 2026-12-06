@@ -28,6 +28,8 @@ While choosing the format of step 1's settings file, Claude found and tested a h
 
 Since Dec 6 (nineteenth session): the fix is a definition hole, which makes `CheckChallenge.lean`'s statement and syntax checks redundant; its checks 3 and 4 (export name, swapped compiled code) are to be replaced by an allowlist for the implementation file (`notes/writable-tree.md`). So step 1 is likely to change shape (a settings file for checks that are going away), and should be revisited once the allowlist exists.
 
+Since Dec 6 (twentieth session): the blocker is resolved. `CheckChallenge.lean` is deleted, so step 1 is dropped. Its replacement is the allowlist, `CheckImplementation.lean` (infrastructure), whose per-problem settings are the implementation file's path and its allowed imports. For now they are command-line arguments in `audit.sh` and `build.sh` (the toy: `lean/Toy/Categorize.lean`, no imports); the split should move them to the problem's side, e.g. into the fixed problem layout (step 3). New files to assign in step 2: `CheckImplementation.lean`, `allowlist_tests.sh`, `attacks/allowlist/` (infrastructure); `lean/Binding.lean`, `lean/comparator-binding.json`, `lean/Toy/Export.lean` (problem). `notes/writable-tree.md`, twentieth session.
+
 ## Steps (proposed)
 
 0. **Record:** handoff section 7b (session entry; the terms under "Terminology") and a pointer in `CLAUDE.md`. Done Dec 6, eighteenth session.

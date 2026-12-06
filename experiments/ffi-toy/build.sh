@@ -6,9 +6,12 @@
 #   AGENT_DIR as for audit.sh. The build uses the files.txt entries for the
 #   "build" tree: the human ones from this folder, the agent ones from
 #   AGENT_DIR, the same agent files the audit judges. Like audit.sh, it stops
-#   if any frozen file differs from HEAD or a tracked file isn't listed. It builds
-#   agent-written Lean, so it runs inside srt with sandbox/judge.json; only
-#   the two outputs are copied out.
+#   if any frozen file differs from HEAD or a tracked file isn't listed, and
+#   it checks the implementation file with CheckImplementation.lean before
+#   building it, so no agent code runs during the build and the library gets
+#   the definition the audit judged. It still runs inside srt with
+#   sandbox/judge.json (in case the check has a gap); only the two outputs are
+#   copied out.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -27,8 +30,10 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 build_tree build "$WORK/t" "$AGENT"
 
 # Inside the sandbox, in the tree:
-# 1. Lean -> C. Builds only the implementation: the library needs nothing else,
-#    and the proofs are checked by audit.sh.
+# 0. The implementation file passes the allowlist (before anything is built).
+# 1. Lean -> C. Builds only the export wrapper and the implementation it
+#    imports: the library needs nothing else, and the proofs are checked by
+#    audit.sh.
 # 2. C -> objects. The generated Lean C compiles with leanc (Lean's bundled
 #    clang); the shim needs libc headers that leanc's sysroot lacks, so gcc.
 # 3. Link. The stock static runtime (libleanrt.a) can't go into a shared
@@ -39,10 +44,12 @@ in_sandbox "$HERE/sandbox/judge.json" "$WORK/t" '
 set -eu
 P=$(lean --print-prefix)
 mkdir -p build
-(cd lean && lake build Toy.Categorize:c)
+lean --run CheckImplementation.lean lean/Toy/Categorize.lean
+(cd lean && lake build Toy.Export:c)
 leanc -c -fPIC -O2 lean/.lake/build/ir/Toy/Categorize.c -o build/Categorize.o
+leanc -c -fPIC -O2 lean/.lake/build/ir/Toy/Export.c -o build/Export.o
 gcc -c -fPIC -O2 -Wall -I"$P/include" c/toy_shim.c -o build/toy_shim.o
-gcc -shared -o build/libtoy.so build/Categorize.o build/toy_shim.o \
+gcc -shared -o build/libtoy.so build/Categorize.o build/Export.o build/toy_shim.o \
   -L"$P/lib/lean" -lleanshared -Wl,-rpath,"$P/lib/lean"
 gcc -O1 -g -Wall c/test_shim.c -o build/test_shim -Lbuild -ltoy -Wl,-rpath,"\$ORIGIN"
 '

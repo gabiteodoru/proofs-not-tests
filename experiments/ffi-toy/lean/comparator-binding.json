@@ -1,0 +1,6 @@
+{
+  "challenge_module": "Binding",
+  "solution_module": "Solution",
+  "theorem_names": ["Toy.c1"],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}
