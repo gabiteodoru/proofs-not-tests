@@ -26,6 +26,8 @@ Agreed with the user, Dec 6, 2026 (eighteenth session). The decisions are agreed
 
 While choosing the format of step 1's settings file, Claude found and tested a hole: agent code running during step 4's `lake build Challenge` can rewrite `CheckChallenge.lean` (and would be able to rewrite its settings file) before it runs. Details and the work: `notes/writable-tree.md`, a session of its own. Its fix decides where the checker and its settings live, so step 1 waits for it; steps 0 and 2–6 don't. The JSON-versus-Lean choice in step 1 has no security difference until then; the remaining reasons for JSON are that the checker stays one program importing no problem file, and the settings are readable without Lean. Not yet agreed by the user.
 
+Since Dec 6 (nineteenth session): the fix is a definition hole, which makes `CheckChallenge.lean`'s statement and syntax checks redundant; its checks 3 and 4 (export name, swapped compiled code) are to be replaced by an allowlist for the implementation file (`notes/writable-tree.md`). So step 1 is likely to change shape (a settings file for checks that are going away), and should be revisited once the allowlist exists.
+
 ## Steps (proposed)
 
 0. **Record:** handoff section 7b (session entry; the terms under "Terminology") and a pointer in `CLAUDE.md`. Done Dec 6, eighteenth session.

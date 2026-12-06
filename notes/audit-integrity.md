@@ -65,6 +65,7 @@ Design issues found on Nov 27–28, 2026, while testing the toy's audit. The Lea
 - It checks kernel declarations only. `@[export]`, `@[implemented_by]` and `@[extern]` aren't part of them.
 - So the toy's checks 3 (`categorizeFFI` is exported as `toy_categorize`) and 4 (no compiled code swapped in) are still needed, and so is "the library Python loads is built from the challenge's implementation".
 - These checks get simpler: they run on the trusted challenge alone, which imports nothing the agent wrote, so shadowing can't reach them. Tested (Nov 28): both work on the challenge loaded as data, in `CheckChallenge.lean`, and catch the toy's two existing implementation sabotages, which the comparator accepts.
+- Since Dec 6 (nineteenth session): "they run on the trusted challenge alone" was wrong: the challenge imported the implementation, so they ran on agent-built output, and agent code can defeat them. Status and planned fix: channel 10.
 - Check 3 confirms that `categorizeFFI` carries the export name, not that no other function does. Lean accepts two functions with the same `@[export]` name in different modules (see the toy README, "What is proven, trusted, or out of scope").
 
 ## Issue 5: the implementation, which the challenge imports, can subvert it
@@ -79,6 +80,7 @@ Design issues found on Nov 27–28, 2026, while testing the toy's audit. The Lea
   - each statement is exactly the intended term, written from literal names;
   - the implementation module declares no syntax (macros, notation, parsers, elaborators).
 - So the implementation still needs no reading for correctness. It only has to pass a mechanical "defines no syntax" check, and the statements are checked as terms, not as text.
+- Since Dec 6 (nineteenth session): this fix doesn't hold (agent code can rewrite the checker or its input; channel 6). Replaced by a definition hole: the challenge declares `categorizeFFI` itself and no longer imports the implementation. `notes/writable-tree.md`.
 
 ## What a reader has to check
 
@@ -104,6 +106,7 @@ Status words: **closed (tested)** means an attack was run through the whole audi
    - Closed (tested): nothing humans read imports the proofs. The comparator compares compiled terms, inside a sandbox.
 2. **Implementation into the challenge.** The challenge imports the implementation, so the implementation can change what the challenge's statement means (Issue 5).
    - Closed (tested): `CheckChallenge.lean` checks each statement as a term built from literal names, and that the implementation declares no syntax. The syntax check recognizes syntax by declaration type; that list covered every attack tried but isn't proven complete. The statement check is the main guard.
+   - Since Dec 6 (nineteenth session): both checks read a `Challenge.olean` built while agent code ran, so channel 6's attacks defeat them. Fix chosen and tested in a scratch copy: a definition hole, so the challenge no longer imports the implementation and the channel disappears (`notes/writable-tree.md`).
 3. **The spec's own meaning.** `Spec.lean` imports nothing, so its text means what Lean's core language says it means.
    - Trusted: Lean's core language and prelude, as for any language.
    - Closed (tested): the file check keeps its text, including the import lines, as audited. A mechanical "imports nothing" check would be cheap to add.
@@ -115,6 +118,7 @@ Status words: **closed (tested)** means an attack was run through the whole audi
 5. **Build outputs.** The agent's builds write `.lake/`, which holds compiled copies of the spec and the implementation.
    - Closed (implemented): every audit step after the file check runs in a clean clone. Whether Lake would actually reuse a tampered build output is untested; the clean clone avoids depending on the answer.
    - Since Dec 3: each judged tree is a fresh `git archive` export, and the comparator and `CheckChallenge.lean` each get their own tree, so nothing built in one step is reused by the next. (Since Dec 6 the trees are copied from the folder by `files.txt`, not exported with `git archive`; build output still can't get in, since only listed entries are copied and a frozen dir may hold no untracked file.) Open: within one step, agent code running while Lean builds `Toy.Categorize` can write into that tree's `.lake/` before `Challenge` is built from it (e.g. a forged build output with a matching trace). Untested whether Lake would accept one; not closed. Since Dec 6: agent code also runs while `Challenge` itself compiles (the implementation's macros are active there), and it can write any file in the tree, not only `.lake/`; channel 6 has a tested attack that rewrites the checker.
+   - Since Dec 6 (nineteenth session): for the proofs, closed by the definition hole once implemented (tested in a scratch copy): the challenge is built and exported before any agent code runs, and the solution's export is kernel-checked, so a forged solution build gains nothing. For the binary, open (channel 10). `notes/writable-tree.md`.
 6. **Agent code running during builds.** Lean runs `#eval` and macros while compiling.
    - Closed (tested): the comparator builds inside `bwrap`. Writing project files, reading the home directory and network access were blocked.
    - Closed (tested): `CheckChallenge.lean` doesn't import the solution, loads the challenge with `loadExts := false`, and runs no initializers.
@@ -123,6 +127,7 @@ Status words: **closed (tested)** means an attack was run through the whole audi
    - Since Dec 3: closed (tested). Every step that builds agent-written Lean (`audit.sh` steps 3 and 4, `build.sh`) runs inside srt with `sandbox/judge.json`: no network, writes only in the tree, the user's home hidden. `sandbox_tests.sh` checks the profile.
    - Outside the audit: the user's own interactive builds run agent code unsandboxed. That's a risk to the user's machine, not to the verdict.
    - **Since Dec 6: open again (tested).** The Dec 3 fix assumed that writing inside the tree is harmless, but in step 4 the tree also holds the checker that runs next. Agent code running during `lake build Challenge` can rewrite `../CheckChallenge.lean`, which then runs in the same sandbox call. Tested (Dec 6, eighteenth session) with step 4 alone on the audited commit `1be0ea1`: a placeholder `Categorize.lean` with an `#eval` that writes a three-line `CheckChallenge.lean` printing `ok` and returning 0. Step 4 exited 0 (2.5 s; the unchanged placeholders: 12 ok, exit 0, 15.3 s), so `audit.sh` would go on to `AUDIT PASSED`. Combined with an implementation that subverts the challenge (channel 2, e.g. `implementation-shadow`), which the comparator accepts, this passes the whole audit. Same cause as channel 5's open point: everything in the tree is writable by agent code once a build that runs it has started. Not fixed; to design before the freeze: `notes/writable-tree.md` (details, test, sketch). The comparator step (3) relies on the comparator's own inner sandbox; the "write project source: blocked" probe last ran Nov 28, before the Dec 3 rewrite, so it needs re-running.
+   - Since Dec 6 (nineteenth session): root cause found: the challenge imports the implementation, so the comparator's reference and the checker's input both come from builds that ran agent code. Fix for the proofs: a definition hole (tested in a scratch copy, not yet in the repo). `notes/writable-tree.md`.
 7. **Axioms.** A proof can assume anything through `sorry`, a made-up axiom, or `native_decide` (which in 4.36 creates a new axiom for each proof, such as `t._native.native_decide.ax_1_1`; checked).
    - Closed (tested for `sorry` and a made-up axiom): the comparator's allow-list permits only `propext`, `Classical.choice` and `Quot.sound`. `native_decide`'s axiom is outside the list, so it would be rejected too (not run through the comparator).
 8. **Kernel bugs.** A proof accepted only because of a bug in Lean's kernel.
@@ -132,6 +137,7 @@ Status words: **closed (tested)** means an attack was run through the whole audi
 10. **Logic to compiled program.** The kernel checks definitions, not machine code.
     - Closed (tested): check 3 (export name) and check 4 (no `@[implemented_by]` or `@[extern]`), in `CheckChallenge.lean`.
     - Trusted: Lean's compiler (Lean to C) and the C compiler. The largest unverified piece.
+    - Since Dec 6 (nineteenth session): open. Checks 3 and 4 catch only the open way; agent code can detect which build it is in and compile a different definition in `build.sh`, change the build output, or rewrite the checker. Planned fix: an allowlist for the implementation file, so no agent code runs at build time. `notes/writable-tree.md`, "Still open: the binary gap".
 11. **Compiled library to Python.** The C shim and the Python glue.
     - Trusted: audited by a human, tested by `difftest.py`, not proven (toy README, "What is proven, trusted, or out of scope").
 12. **The toolchain.** Which Lean version runs the audit.
