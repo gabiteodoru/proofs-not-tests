@@ -215,7 +215,7 @@ Discussed with the user Nov 26. The claim isn't that proofs remove the need for 
 - Build the differential test harness (Python and Lean) and run the proof-of-concept token through both versions.
 - Draft the write-up as you go, starting with the spec-vs-proof comparison.
 
-## 7b. Session state for the next Claude Code session (updated Dec 6, seventeenth session)
+## 7b. Session state for the next Claude Code session (updated Dec 6, eighteenth session)
 
 **Rules learned the hard way (Nov 28; updated Dec 2):**
 - Files that must be read (audit: required) contain statements only: definitions and claims, no proofs and no checks. Proofs go in `Solution.lean`. If a task seems to need a proof in such a file, raise it with the user before writing one. Reinterpreted Dec 2 by the user: the rule (written before the file attributes existed) is about keeping required reading apart from optional reading; checks may go in a frozen, reading-optional file, even one the challenge imports (`Toy/SpecChecks.lean`).
@@ -362,6 +362,10 @@ Discussed with the user Nov 26. The claim isn't that proofs remove the need for 
     - README ("What's here", "Run it", "How to audit", "Who uses"), `notes/audit-integrity.md` (channels 5, 14, 15) and section 6 updated.
     - Open: the README's attribute groups repeat `files.txt`'s attributes (DRY; the README keeps the descriptions). `audit.sh` still fails at the comparator on placeholders through a crash, not a clean message (as Dec 2).
     - Next: commit when the user asks; then restart the freeze from the top, since `audit.sh` and `common.sh` changed: `audit.sh`, `files.txt`, `sandbox/common.sh`, `sandbox/judge.json`, then `build.sh`, `run_agent.sh`, `sandbox/agent.json`, and the rest of the required list.
+  - **Eighteenth session (Dec 6): infrastructure vs problem, and a hole in step 4.** Started from the size of the required audit (19 files, 1044 lines, 895 non-blank, counted by script) and why the attacks wait for step 9. Nothing committed.
+    - Decided with the user: separate the infrastructure (what stays from one problem to the next) from the problem; the toy becomes the sample problem for later problems (the cold start, once, is the toy itself); Lean's version is infrastructure; versioned infrastructure; the infrastructure stays in `experiments/ffi-toy/` until PyJWT. Terms, decisions, agreed file names and the steps: `notes/infra-split-plan.md` (with a handover for its own session).
+    - Found and tested: agent code running during `audit.sh` step 4's build can rewrite `CheckChallenge.lean` before it runs; channel 6 is open again. Details, test and a first sketch: `notes/writable-tree.md` (a handover for its own session). It blocks the split's step 1 only.
+    - Next: two separate sessions, in either order: `notes/writable-tree.md` (the fix), and `notes/infra-split-plan.md` (steps 2–6, then step 1 once the fix is in). The freeze (procedure step 7) waits for both, since both change required files.
   - Open, not tied to this order: run `audit.sh` in CI (needs `bwrap` on GitHub's runners; untested); whether to shrink the 230 MB Lean runtime.
   - After the toy: PyJWT, same layout and steps: spec (S1–S4) and its audit; the implementation (the Lean model of `_verify_signature` before and after the fix, with `chooseAlgorithm` the part shipped to Python); the challenge and its audit; the proofs, including `pre_fix_bug`; PyJWT's test suite with the Lean implementation; the write-up.
 
@@ -405,6 +409,7 @@ Discussed with the user Nov 26. The claim isn't that proofs remove the need for 
 
 **Terminology (agreed Nov 28; use it everywhere, in chat and in files):** "code" means any code (spec, implementation, proofs, scripts are all code). "Implementation" means the definitions that compute and run: `Toy/Categorize.lean` and the Python `categorize` for the toy, the model's `chooseAlgorithm` for PyJWT. The three Lean roles are spec, implementation and proofs. Never write "the code" to mean the implementation.
 - Added Nov 30 (ninth session): **compdec** (short for "computably decidable"): a property (a definition whose result is a `Prop`) is compdec when it has a `Decidable` instance that Lean can run, so `decide` can compute whether it holds. Plain "decidable" is ambiguous: in Lean it only means some instance exists, possibly the non-computable classical one; in mathematics, that a procedure could exist. Example: `List.IsInfix` is compdec, which is why `Toy.Spec.IsSubstring` uses it; a bare `∃ before after, …` written out by hand is not (no instance is registered for it).
+- Added Dec 6 (eighteenth session): **infrastructure** (what stays the same from one problem to the next, including the sample problem and its tests) vs **problem** (what changes with each problem); **problem test**, **toy problem test**, **sample problem**, **sample problem test**, **fixture**. Definitions: `notes/infra-split-plan.md`, "Terms".
 
 ## 8. Key sources
 
