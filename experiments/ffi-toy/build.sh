@@ -29,9 +29,9 @@ echo "audited commit: $COMMIT"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 build_tree build "$WORK/t" "$AGENT"
 
-# Inside the sandbox, in the tree. Every Lean command runs in lean/, so that
-# elan uses the version lean/lean-toolchain pins (it doesn't look in
-# subfolders).
+# Inside the sandbox, in the tree. First the Lean tools are fixed to the
+# release lean/lean-toolchain pins, and their versions checked (LEAN_PIN in
+# sandbox/common.sh); the same release does the allowlist, Lean -> C and leanc.
 # 0. The implementation file passes the allowlist (before anything is built).
 # 1. Lean -> C. Builds only the export wrapper and the implementation it
 #    imports: the library needs nothing else, and the proofs are checked by
@@ -42,7 +42,7 @@ build_tree build "$WORK/t" "$AGENT"
 #    library (it uses local-exec TLS), so we link the toolchain's
 #    libleanshared.so (about 230 MB on disk, about 21 MB resident in practice).
 # 4. C test driver for valgrind.
-in_sandbox "$HERE/sandbox/judge.json" "$WORK/t" '
+in_sandbox_lean "$HERE/sandbox/judge.json" "$WORK/t" '
 set -eu
 cd lean
 lean --run ../CheckImplementation.lean Implementation.lean

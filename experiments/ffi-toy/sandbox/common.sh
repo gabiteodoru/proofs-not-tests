@@ -185,3 +185,42 @@ in_sandbox() {
   (cd "$dir" && env -i HOME="$HOME" TERM="${TERM:-dumb}" LANG="${LANG:-C.UTF-8}" PATH=/usr/bin:/bin \
     "$SRT" --settings "$profile" -c "export PATH=\"\$HOME/.elan/bin:/usr/bin:/bin\" TMPDIR=\"\$PWD/.tmp\"; $cmd")
 }
+
+# LEAN_PIN: shell code, run first by in_sandbox_lean in the tree's root. It
+# fixes every Lean tool (lean, lake, leanc) to the release lean/lean-toolchain
+# pins, through ELAN_TOOLCHAIN, which overrides elan's lookup of the current
+# folder and its parents, and its default (stable). Then no step depends on the
+# folder it runs in. It stops unless the pin is a plain release name, lean and
+# lake report that release, and elan resolves all three tools inside the
+# toolchain lean reports (leanc reports only its clang version). The system
+# gcc isn't covered (toy README, trusted list).
+LEAN_PIN='
+pin=$(cat lean/lean-toolchain)
+case "$pin" in
+  *[!a-z0-9/:.]*) echo "lean/lean-toolchain: not a plain release name: $pin"; exit 1 ;;
+esac
+printf %s "$pin" | grep -Eqx "leanprover/lean4:v[0-9]+[.][0-9]+[.][0-9]+" \
+  || { echo "lean/lean-toolchain: not a plain release name: $pin"; exit 1; }
+export ELAN_TOOLCHAIN="$pin"
+v=${pin#leanprover/lean4:v}
+case "$(lean --version)" in
+  "Lean (version $v, "*) ;;
+  *) echo "lean is not $pin: $(lean --version)"; exit 1 ;;
+esac
+case "$(lake --version)" in
+  *"(Lean version $v)") ;;
+  *) echo "lake is not $pin: $(lake --version)"; exit 1 ;;
+esac
+prefix=$(lean --print-prefix)
+for tool in lean lake leanc; do
+  [ "$(elan which $tool)" = "$prefix/bin/$tool" ] \
+    || { echo "$tool is not from $prefix: $(elan which $tool)"; exit 1; }
+done
+'
+
+# in_sandbox_lean PROFILE DIR COMMAND: in_sandbox, with LEAN_PIN run first, so
+# COMMAND's Lean tools are the pinned release. DIR must hold lean/lean-toolchain.
+in_sandbox_lean() {
+  in_sandbox "$1" "$2" "$LEAN_PIN
+$3"
+}

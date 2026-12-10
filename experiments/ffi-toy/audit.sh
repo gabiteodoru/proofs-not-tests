@@ -33,9 +33,9 @@
 #      the implementation file's, so the proofs are about the code build.sh
 #      compiles.
 # Steps 3-5 read or build agent-written files, so they run inside srt with
-# sandbox/judge.json: no network, writes only in the tree. They run in the
-# tree's lean/, so that elan uses the version lean/lean-toolchain pins (it
-# doesn't look in subfolders). (Notes: notes/writable-tree.md.)
+# sandbox/judge.json: no network, writes only in the tree. Each first fixes
+# the Lean tools to the release lean/lean-toolchain pins and checks their
+# versions (LEAN_PIN in sandbox/common.sh). (Notes: notes/writable-tree.md.)
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -65,16 +65,16 @@ done
 
 # 3. The allowlist, on the implementation file.
 echo "== CheckImplementation.lean"
-in_sandbox "$HERE/sandbox/judge.json" "$WORK/a" \
+in_sandbox_lean "$HERE/sandbox/judge.json" "$WORK/a" \
   "cd lean && lean --run ../CheckImplementation.lean Implementation.lean"
 
 # 4. The comparator: the proofs.
 echo "== lake comparator $PARANOID"
-in_sandbox "$HERE/sandbox/judge.json" "$WORK/a" "cd lean && lake comparator $PARANOID"
+in_sandbox_lean "$HERE/sandbox/judge.json" "$WORK/a" "cd lean && lake comparator $PARANOID"
 
 # 5. The comparator again: the binding.
 echo "== lake comparator --config comparator-binding.json"
-in_sandbox "$HERE/sandbox/judge.json" "$WORK/b" \
+in_sandbox_lean "$HERE/sandbox/judge.json" "$WORK/b" \
   "cd lean && lake comparator --config comparator-binding.json"
 
 echo "AUDIT PASSED ($MODE)"
