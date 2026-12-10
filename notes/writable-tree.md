@@ -112,7 +112,8 @@ Asked by the user. All three were our mistakes: our model of Lean was wrong, whi
 - **Tested, stopped by the user before a working exploit was found or ruled out:**
   - The direct version (`Toy.categorizeFFI` rejects everything, `Toy.categorizeFFI._unsafe_rec` accepts everything), in a scratch clone with `comparator.json` cut down to `Toy.c1`: step 3 accepts it; `audit.sh --paranoid` fails at step 4, because Lean panics while building the solution and the comparator makes panics fatal. `build.sh` separately fails, on a C compile error.
   - Three versions hidden in an `@[inline]` helper, compiled on their own with `LEAN_ABORT_ON_PANIC=1`: the same panic. The one run through the allowlist was accepted.
-  - So what stops it today is a compiler crash, not a check of ours. Whether a version avoids the crash is unknown.
+  - So what stops it today is a compiler crash, not a check of ours. Whether a version avoids the crash is untested by us.
+  - **Assume one does:** `rbeauchamp/regula` PR #516 (merged Oct 31; its description, pasted by the user Dec 10) reports `def g (n : Nat) : Nat := n` beside `def g._unsafe_rec (n : Nat) : Nat := n + 1` passing `lake build --wfail` and `lake check`, with `g 1 = 1` proved and compiled `g 1` printing 2. It doesn't mention a panic, nor give the Lean version.
 - **A flaw in our earlier reasoning:** we assumed a gap in the allowlist means agent code runs during the build. This gap doesn't. So the argument against checking the build's result (it would be forged; "Still open: the binary gap", candidate B) doesn't cover gaps like this one. Candidate B itself wouldn't catch it either.
 - **To do, before the freeze:**
   - **Reject the names** (accepted; from research Claude). In the allowlist, reject any name with the component `_unsafe_rec`, and any declared name or namespace with a component starting with `_`, which covers Lean's other internal names of that form.
