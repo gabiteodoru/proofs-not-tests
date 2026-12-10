@@ -141,8 +141,10 @@ Status words: **closed (tested)** means an attack was run through the whole audi
 10. **Logic to compiled program.** The kernel checks definitions, not machine code.
     - Closed (tested): check 3 (export name) and check 4 (no `@[implemented_by]` or `@[extern]`), in `CheckChallenge.lean`.
     - Trusted: Lean's compiler (Lean to C) and the C compiler. The largest unverified piece.
+      - Added Dec 10 (from research Claude; verified on 4.36, `notes/lean-learnings.md`, Dec 10): the compiler isn't even given the kernel's term for a recursive function. It compiles the definition as written, while the kernel checks a translation of it (into recursors, or well-founded recursion). So trusting the compiler includes trusting that these two agree. This applies to us: the allowlist permits recursion.
     - Since Dec 6 (nineteenth session): open. Checks 3 and 4 catch only the open way; agent code can detect which build it is in and compile a different definition in `build.sh`, change the build output, or rewrite the checker. Planned fix: an allowlist for the implementation file, so no agent code runs at build time. `notes/writable-tree.md`, "Still open: the binary gap".
     - Since Dec 6 (twentieth session): closed, up to trust in the allowlist and the compilers. `CheckImplementation.lean` (no agent code at build time, no `implemented_by`/`extern`/`export`/`partial`/...), the frozen export wrapper `Toy/Export.lean`, and the binding check (`Binding.lean`: the proofs are about the implementation file's `categorizeFFI`). Trusted: that the allowlist is complete (87 attack cases, `allowlist_tests.sh`; not a proof), Lean's compiler and the C compilers (toy README, trusted list).
+    - **Since Dec 10: open again.** Declaring `X._unsafe_rec` replaces `X`'s compiled code, and the allowlist accepts it; only a compiler crash stops it today. `notes/writable-tree.md`, "The reserved-name hole".
 11. **Compiled library to Python.** The C shim and the Python glue.
     - Trusted: audited by a human, tested by `difftest.py`, not proven (toy README, "What is proven, trusted, or out of scope").
 12. **The toolchain.** Which Lean version runs the audit.

@@ -73,6 +73,7 @@ A first sketch (split step 4 into a build call and a read-only checker call) was
   - No prior tool found (survey, section 3), so we build it and attack it ourselves, recording each attempt as `attacks.sh` does.
   - Extra check once it exists (survey, section 4, candidate B): export `categorizeFFI` from `build.sh`'s build and compare it with the export the comparator accepted.
     - Dropped Dec 10 (the user, after another Claude's review raised it). It matters only if the allowlist has a gap, and a gap means agent code runs in `build.sh`'s build, where it can write the build output the check would export (an honest `.olean` next to an evil `.c`; "build output" above). So it catches only a gap used clumsily. It also never covered compiled code that differs from the kernel term (`implemented_by`, `extern`): the export holds kernel terms, not attributes or C. Effort goes into the allowlist instead: keep its lists short, review each entry, and add attack cases on each Lean upgrade.
+  - Considered Dec 10 (from research Claude) instead of the allowlist: build once, audit that build's output, and ship the same files. It removes build detection, since there is only one build to detect. It doesn't remove "build output" above: agent code in that one build can write an honest `.olean` next to an evil `.c`, with nothing to detect. And with the allowlist no agent code runs in the shipped build, so there is nothing left for it to fix. Not adopted.
 
 ## Decisions (Dec 6, nineteenth session)
 
@@ -103,6 +104,25 @@ Asked by the user. All three were our mistakes: our model of Lean was wrong, whi
 - `#exit` accepted: our loop stopped at terminal commands, as Lean's frontend does, and `#exit` is one (`Parser.isTerminalCommand`). Latent rather than exploitable: Lean ignores everything after `#exit` too, so the unchecked text is never built. Rejecting it still removes the checker's dependence on that.
 - Modifiers before `section` accepted: the checker assumed a different keyword always gives a different node kind. False: `noncomputable`/`public`/`meta`/`@[expose] section` are all `Command.section`, the modifier an atom inside (the last three from Lean's newer module system).
 - Mismatched `end` accepted: Lean reports it but goes on elaborating (normal error recovery), and our scope model was laxer than Lean's, so the checker's namespace could drift from Lean's, e.g. into `namespace List`, whose scoped syntax would then parse differently in the build. The build fails in the end (the error), so the verdict would still be a fail, but later commands are elaborated first, which breaks "no agent code runs during the build".
+
+## The reserved-name hole (found Dec 10; not fixed)
+
+- **The hole:** declaring `X._unsafe_rec` replaces `X`'s compiled code and leaves the kernel's `X` alone (`notes/lean-learnings.md`, Dec 10). `CheckImplementation.lean` doesn't check declared names, so it accepts this. It needs no metaprogramming and runs no agent code during the build.
+- **What it breaks:** our claim that an allowlisted implementation compiles to the definition the proofs are about. The binding check doesn't help, since it compares kernel terms.
+- **Tested, stopped by the user before a working exploit was found or ruled out:**
+  - The direct version (`Toy.categorizeFFI` rejects everything, `Toy.categorizeFFI._unsafe_rec` accepts everything), in a scratch clone with `comparator.json` cut down to `Toy.c1`: step 3 accepts it; `audit.sh --paranoid` fails at step 4, because Lean panics while building the solution and the comparator makes panics fatal. `build.sh` separately fails, on a C compile error.
+  - Three versions hidden in an `@[inline]` helper, compiled on their own with `LEAN_ABORT_ON_PANIC=1`: the same panic. The one run through the allowlist was accepted.
+  - So what stops it today is a compiler crash, not a check of ours. Whether a version avoids the crash is unknown.
+- **A flaw in our earlier reasoning:** we assumed a gap in the allowlist means agent code runs during the build. This gap doesn't. So the argument against checking the build's result (it would be forged; "Still open: the binary gap", candidate B) doesn't cover gaps like this one. Candidate B itself wouldn't catch it either.
+- **To do, before the freeze:**
+  - **Reject the names** (accepted; from research Claude). In the allowlist, reject any name with the component `_unsafe_rec`, and any declared name or namespace with a component starting with `_`, which covers Lean's other internal names of that form.
+    - Compare parsed names, not text, so that `«_unsafe_rec»` is caught.
+    - Cover everything that declares a name: `declId`, `namespace` (`namespace X` then `def _unsafe_rec` gives the same name), structure fields, constructors, and `where` functions. Ordinary arguments such as `_merchant` stay allowed.
+    - Not adopted as suggested: calling Lean's own `isUnsafeRecName?`. It only tests the last component for that string, and needs full names, which the checker doesn't have (it doesn't elaborate).
+  - **Add attack cases** to `attacks/allowlist/`, one per way of declaring the name.
+  - **Set `LEAN_ABORT_ON_PANIC=1`** in `sandbox/common.sh`'s `in_sandbox_lean`, so that a Lean panic stops `build.sh` too (check that it reaches Lean inside srt).
+  - **Search the compiler's source** for other places that look a definition up by a constructed name (`mkUnsafeRecName` is one). This is better than banning every generated-looking name (`match_1`, `eq_1`, ...): Lean reserves some of those itself.
+- **To consider:** after the library build, check the compiled module for an `_unsafe_rec` constant that isn't `partial`. Lean's own are `partial`, a keyword the agent can't use. It would be a second layer for gaps that run no agent code; its cost is loading a built `.olean`.
 
 ## Allowlist: proposed next steps (Dec 10, from another Claude's review; the user hasn't decided)
 
