@@ -15,6 +15,7 @@ A public portfolio repo: a Lean proof that the fix for PyJWT CVE-2026-48523 (an 
    - `notes/writable-tree.md`: the hole found Dec 6 (agent code in `audit.sh`'s builds can rewrite the checker or its input), its root cause (the challenge imported the implementation), the fix for the proofs (a definition hole), and the binary gap's fix (the allowlist `CheckImplementation.lean`, the export wrapper and the binding check), built and tested Dec 6.
    - `notes/lean-judge-prior-art-survey.md`: research Claude's survey of Lean proof judges, their exploits and fixes (Dec 6), written from `notes/lean-judge-research-prompt.md`.
    - `notes/audit-scoping.md`: marking code must-read vs may-skip as an idea of its own; prior work (TCB, LCF, isolation), why security libraries lack it, the CVE as "check vs use", and a prompt for a research session.
+   - `notes/dafny-trial-plan.md`: trying Dafny on the toy (Lean and Python weren't requirements): why, what to measure, steps; for its own session (Dec 10).
    - `notes/complexity.md`: running time and memory: what Lean can bound, the counter problem, fit with the toy and PyJWT, slowdown-attack candidates (out of scope for now).
    - `notes/lean-learnings.md`: Lean facts found by experiment, with commands to repeat them.
    - `references/`: third-party documents kept unmodified (RFC 8725, the JWT best-practice standard), with sources and licenses in its README.

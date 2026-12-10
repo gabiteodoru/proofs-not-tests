@@ -147,6 +147,7 @@ Status words: **closed (tested)** means an attack was run through the whole audi
     - Trusted: audited by a human, tested by `difftest.py`, not proven (toy README, "What is proven, trusted, or out of scope").
 12. **The toolchain.** Which Lean version runs the audit.
     - Trusted: the Lean release, pinned by `lean-toolchain`, which is on the audited-file list.
+    - Since Dec 10: enforced, not just pinned. Every sandboxed Lean step sets `ELAN_TOOLCHAIN` from the pin and stops unless `lean`, `lake` and `leanc` are that release (`LEAN_PIN` in `sandbox/common.sh`); until then the steps relied on running in `lean/`. Also since Dec 10: `CheckLakefile.lean` stops Lake settings that would change how `lean` parses or make it load code (`--plugin` through `moreLeanArgs`). The system `gcc` stays trusted and unpinned (toy README). `notes/infra-split-plan.md`, step 3; `notes/writable-tree.md`.
 13. **The spec says what we mean.** No tool can check this.
     - The human audit. Planned help: a check that `Valid` is satisfiable, so that C3 and C4 can't be vacuously true (toy step 2 in handoff section 7b).
 14. **The judge's code, from the judged commit** (found Dec 2, with the user). `audit.sh` is in the commit it judges, so an agent's commit can delete its file check (step 2), and the edited script never runs the check that would catch the edit. `AUDITED_COMMIT` is in the judged commit too, and isn't frozen, so an agent can point it at its own commit. Channel 4's "only the user updates it" is a process rule, not enforced.

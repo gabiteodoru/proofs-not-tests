@@ -133,3 +133,16 @@ Found while building `experiments/ffi-toy/CheckImplementation.lean` (`notes/writ
 - **A definition hole's argument names needn't match**, only its type (written the same way: `Toy.Spec.CategorizeShape` for the arrows is rejected, Dec 6 nineteenth session).
 - **`doc.verso` is off by default**, so doc comments are plain text, not elaborated.
 - Repeat: the scripts are the allowlist's own tests, `experiments/ffi-toy/allowlist_tests.sh`; the scoped-syntax list came from reading `parserExtension.ext.getState env |>.scopedEntries.map` after `importModules #[{module := `Init}] {} (loadExts := true)`.
+
+## Dec 10, 2026: elan and Lake settings that reach `lean`
+
+Found while pinning the toolchain and building `experiments/ffi-toy/CheckLakefile.lean` (`notes/infra-split-plan.md`, step 3; `notes/writable-tree.md`). elan 4.4.0, Lean 4.36.0.
+
+- **`ELAN_TOOLCHAIN` overrides elan's folder lookup and its default.** Without it, elan reads `lean-toolchain` in the current folder and its parents only, so a command run from a tree's root, above `lean/`, gets the default (`stable`). Here `stable` was also 4.36.0, which is why running from the wrong folder never showed.
+- **Version strings:** `lean --version` prints `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit …, Release)`; `lake --version` prints `Lake version 5.0.0-src+611c117 (Lean version 4.36.0)`; `leanc --version` prints only its clang version (23.1.1), so check `leanc` by path: `elan which leanc` should be `$(lean --print-prefix)/bin/leanc`.
+- **With an uninstalled pin and no network**, elan prints "could not check for elan self-update" and "Read-only file system", and `lean --version` prints nothing.
+- **Lake passes `moreLeanArgs` and `weakLeanArgs` straight to `lean`**, package-level and per library. `lake build -v` showed `lean -DmaxHeartbeats=7 -DmaxRecDepth=7 --plugin=x … Implementation.lean` for a lakefile setting them. A `--plugin` loads native code into the compiler.
+- **`lake setup-file FILE` doesn't show them.** It printed `{"dynlibs":[],…,"options":{"autoImplicit":false,"pp.all":true,"relaxedAutoImplicit":false},…,"plugins":[]}`: `leanOptions` merged across the package and the library, plus `moreServerOptions` (server only), but neither `moreLeanArgs` nor `weakLeanArgs`. So asking Lake what it will pass is incomplete; checking the configuration is safer.
+- **`lakefile.lean` wins over `lakefile.toml`** when both exist (Lake logs "both present; using lakefile.lean": `Lake/Load/Package.lean`, around line 114).
+- **Lake's TOML parser is usable from a script:** `import Lake.Toml.Load`, then `Lake.Toml.loadToml (Parser.mkInputContext text name)`, which returns a `Table` (`NameDict Value`; `Value` is `string | integer | float | boolean | dateTime | array | table`). Duplicate keys fail to parse. `lean --run` with it takes about 4 s.
+- Repeat: `experiments/ffi-toy/lakefile_tests.sh`; for the command lines, a scratch Lake project with those settings and `lake build -v`.
