@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Audit: required, frozen. The proof audit for the toy.
+# Audit: required, frozen. The proof audit of the problem in this folder, laid
+# out as README-infrastructure.md says ("Problem layout").
 #
 # Usage: ./audit.sh AGENT_DIR [--paranoid]
 #   AGENT_DIR     a copy of this folder holding the agent's files (the agent
-#                 entries in files.txt: lean/Toy/Categorize.lean and
-#                 lean/Solution.lean). Nothing else is read from it. "." judges
-#                 this folder's own agent files.
+#                 entries in the file lists). Nothing else is read from it. "."
+#                 judges this folder's own agent files.
 #   --paranoid    also re-check the proofs with five independent kernels (about
 #                 35 s instead of about 12 s). Use it for a real audit.
 #
@@ -13,26 +13,29 @@
 # read checked out, and compare the hash it prints with your record.
 #
 # Steps (plan and reasons: notes/sandbox-plan.md):
-#   1. every frozen file (files.txt) is in HEAD and unchanged, staged or not,
-#      and every tracked file is listed, so the judge that runs and the files
-#      judged are the ones committed in HEAD;
-#   2. two trees, each holding only the files.txt entries for the "judge"
+#   1. every frozen file (the file lists: files-infrastructure.txt and
+#      files-problem.txt) is in HEAD and unchanged, staged or not, and every
+#      tracked file is listed, so the judge that runs and the files judged are
+#      the ones committed in HEAD;
+#   2. two trees, each holding only the file lists' entries for the "judge"
 #      tree: the human ones from this folder, the agent ones from AGENT_DIR.
 #      No other file, build output or untracked file gets in;
 #   3. CheckImplementation.lean, in tree a, before anything is built: the
-#      implementation file uses only allowed syntax, so building it runs no
-#      agent code and the compiled code follows the definition;
-#   4. lake comparator, in tree a: Solution.lean proves Challenge.lean's
-#      theorems, using only the axioms permitted in comparator.json.
-#      Challenge.lean imports no agent file, so its statements are elaborated
-#      before any agent code runs; Toy.categorizeFFI is a definition hole;
-#   5. lake comparator with comparator-binding.json, in tree b (fresh, so
-#      nothing built in step 4 is reused): the solution's Toy.categorizeFFI is
+#      implementation file (lean/Implementation.lean) uses only allowed
+#      syntax, so building it runs no agent code and the compiled code follows
+#      the definition;
+#   4. lake comparator, in tree a: the solution proves the challenge's
+#      theorems, using only the axioms permitted in lean/comparator.json. The
+#      challenge imports no agent file, so its statements are elaborated
+#      before any agent code runs; the implementation is a definition hole;
+#   5. lake comparator with lean/comparator-binding.json, in tree b (fresh, so
+#      nothing built in step 4 is reused): the solution's implementation is
 #      the implementation file's, so the proofs are about the code build.sh
-#      compiles (lean/Binding.lean).
+#      compiles.
 # Steps 3-5 read or build agent-written files, so they run inside srt with
-# sandbox/judge.json: no network, writes only in the tree. (Notes:
-# notes/writable-tree.md.)
+# sandbox/judge.json: no network, writes only in the tree. They run in the
+# tree's lean/, so that elan uses the version lean/lean-toolchain pins (it
+# doesn't look in subfolders). (Notes: notes/writable-tree.md.)
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -63,7 +66,7 @@ done
 # 3. The allowlist, on the implementation file.
 echo "== CheckImplementation.lean"
 in_sandbox "$HERE/sandbox/judge.json" "$WORK/a" \
-  "lean --run CheckImplementation.lean lean/Toy/Categorize.lean"
+  "cd lean && lean --run ../CheckImplementation.lean Implementation.lean"
 
 # 4. The comparator: the proofs.
 echo "== lake comparator $PARANOID"

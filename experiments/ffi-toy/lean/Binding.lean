@@ -1,5 +1,5 @@
 import Toy.Spec
-import Toy.Categorize
+import Implementation
 
 /-!
 # Human-audited: the binding challenge
@@ -7,7 +7,7 @@ import Toy.Categorize
 `Challenge.lean` leaves the body of `Toy.categorizeFFI` to the solution (a
 definition hole), so on its own the comparator accepts any body the solution
 supplies, including one that isn't the implementation file's. This challenge
-closes that: it imports the agent's implementation, `Toy/Categorize.lean`, and
+closes that: it imports the agent's implementation, `Implementation.lean`, and
 states `Toy.c1` exactly as `Challenge.lean` does. Run with
 `lake comparator --config comparator-binding.json`, the comparator then
 requires the solution's `Toy.c1` to state the same thing, and every constant

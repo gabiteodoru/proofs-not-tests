@@ -9,8 +9,8 @@ build and run before the freeze (procedure step 4, handoff section 7b):
   `Challenge.lean`, written the same way (argument names may differ).
 
 The body is a placeholder: it rejects every input. The file must pass
-`../../CheckImplementation.lean` (no `@[export]`: `Toy/Export.lean` exports the
-function; no `import`: the toy allows none).
+`../CheckImplementation.lean` (no `@[export]`: `Toy/Export.lean` exports the
+function; no `import`: none is allowed).
 -/
 
 namespace Toy

@@ -1,5 +1,5 @@
 import Toy.Spec
-import Toy.Categorize
+import Implementation
 
 /-!
 # Placeholder for the proofs (the agent replaces this whole file)

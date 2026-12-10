@@ -12,7 +12,7 @@
 #include <string.h>
 
 void lean_initialize_runtime_module(void); /* not declared in lean.h */
-lean_object *initialize_Toy_Toy_Export(uint8_t builtin); /* also initializes Toy.Categorize, which it imports */
+lean_object *initialize_Toy_Toy_Export(uint8_t builtin); /* also initializes Implementation, which it imports */
 lean_object *toy_categorize(lean_object *merchant, lean_object *declared,
                             lean_object *allowed);
 

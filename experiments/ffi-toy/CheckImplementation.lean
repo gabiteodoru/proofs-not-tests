@@ -5,9 +5,10 @@ open Lean Parser
 # The allowlist for the implementation file (DRAFT, Dec 6, 2026; not yet audited)
 
 Usage, from the folder holding the problem's Lean project:
-  `lake env lean --run CheckImplementation.lean FILE [IMPORT ...]`
+  `lean --run ../CheckImplementation.lean FILE [IMPORT ...]`
 FILE is the agent's implementation file; each IMPORT is a module FILE may
-import (none for the toy). Exit 0 and `ok` if FILE passes; exit 1 and the
+import (`audit.sh` and `build.sh` allow none). Run it from that folder so that
+elan picks the Lean version pinned there, the one FILE is built with. Exit 0 and `ok` if FILE passes; exit 1 and the
 first reason it fails otherwise.
 
 Why it exists: building a Lean file runs any code the file asks Lean to run

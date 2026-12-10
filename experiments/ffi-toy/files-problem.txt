@@ -1,0 +1,31 @@
+# Audit: required, frozen. The problem's file list: the files in this folder
+# that git tracks and that change with each problem, and what the scripts do
+# with them. The format, and what the scripts check, are in
+# files-infrastructure.txt's header.
+
+# PATH                    OWNER AUDIT    TREES
+files-problem.txt         human required -
+SPEC.md                   human required agent
+lean/Toy/Spec.lean        human required agent,judge,build
+lean/Challenge.lean       human required agent,judge
+lean/comparator.json      human required agent,judge
+lean/Binding.lean         human required agent,judge
+lean/comparator-binding.json human required agent,judge
+lean/Toy/Export.lean      human required agent,judge,build
+lean/lakefile.toml        human required agent,judge,build
+lean/lake-manifest.json   human required agent,judge,build
+lean/Toy.lean             human required agent,judge,build
+build.sh                  human required -
+c/toy_shim.c              human required agent,build
+expenses_lean.py          human required -
+boundary.py               human required -
+lean/Toy/SpecChecks.lean  human optional agent,judge,build
+categorize_ref.py         human optional -
+c/test_shim.c             human none     build
+SPEC-NOTES.md             human none     agent
+lean/Implementation.lean  agent none     agent,judge,build
+lean/Solution.lean        agent none     agent,judge
+README.md                 human none     -
+expenses.py               human none     -
+difftest.py               human none     -
+sample.csv                human none     -

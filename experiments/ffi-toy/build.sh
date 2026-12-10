@@ -3,7 +3,7 @@
 # and build/test_shim (a C driver for valgrind).
 #
 # Usage: ./build.sh AGENT_DIR
-#   AGENT_DIR as for audit.sh. The build uses the files.txt entries for the
+#   AGENT_DIR as for audit.sh. The build uses the file lists' entries for the
 #   "build" tree: the human ones from this folder, the agent ones from
 #   AGENT_DIR, the same agent files the audit judges. Like audit.sh, it stops
 #   if any frozen file differs from HEAD or a tracked file isn't listed, and
@@ -29,7 +29,9 @@ echo "audited commit: $COMMIT"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 build_tree build "$WORK/t" "$AGENT"
 
-# Inside the sandbox, in the tree:
+# Inside the sandbox, in the tree. Every Lean command runs in lean/, so that
+# elan uses the version lean/lean-toolchain pins (it doesn't look in
+# subfolders).
 # 0. The implementation file passes the allowlist (before anything is built).
 # 1. Lean -> C. Builds only the export wrapper and the implementation it
 #    imports: the library needs nothing else, and the proofs are checked by
@@ -42,14 +44,16 @@ build_tree build "$WORK/t" "$AGENT"
 # 4. C test driver for valgrind.
 in_sandbox "$HERE/sandbox/judge.json" "$WORK/t" '
 set -eu
+cd lean
+lean --run ../CheckImplementation.lean Implementation.lean
 P=$(lean --print-prefix)
-mkdir -p build
-lean --run CheckImplementation.lean lean/Toy/Categorize.lean
-(cd lean && lake build Toy.Export:c)
-leanc -c -fPIC -O2 lean/.lake/build/ir/Toy/Categorize.c -o build/Categorize.o
-leanc -c -fPIC -O2 lean/.lake/build/ir/Toy/Export.c -o build/Export.o
+mkdir -p ../build
+lake build Toy.Export:c
+leanc -c -fPIC -O2 .lake/build/ir/Implementation.c -o ../build/Implementation.o
+leanc -c -fPIC -O2 .lake/build/ir/Toy/Export.c -o ../build/Export.o
+cd ..
 gcc -c -fPIC -O2 -Wall -I"$P/include" c/toy_shim.c -o build/toy_shim.o
-gcc -shared -o build/libtoy.so build/Categorize.o build/Export.o build/toy_shim.o \
+gcc -shared -o build/libtoy.so build/Implementation.o build/Export.o build/toy_shim.o \
   -L"$P/lib/lean" -lleanshared -Wl,-rpath,"$P/lib/lean"
 gcc -O1 -g -Wall c/test_shim.c -o build/test_shim -Lbuild -ltoy -Wl,-rpath,"\$ORIGIN"
 '

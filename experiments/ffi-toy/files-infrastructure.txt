@@ -1,12 +1,16 @@
-# Audit: required, frozen. Every file in this folder that git tracks, and what
-# the scripts do with it. Read by sandbox/common.sh (check_clean, build_tree).
+# Audit: required, frozen. The infrastructure's file list: the files in this
+# folder that git tracks and that stay the same from one problem to the next,
+# and what the scripts do with them. The problem's files are listed in
+# files-problem.txt, in the format below; together the two lists are the file
+# lists. Read by sandbox/common.sh (check_clean, build_tree).
 #
 # One entry per line: PATH OWNER AUDIT TREES, separated by spaces.
 # "#" starts a comment; blank lines are ignored.
 #   PATH   relative to this folder: letters, digits, ".", "_", "-" and "/";
 #          no empty, "." or ".." part, and no leading "/". A PATH ending in
 #          "/" is a dir, any other a file. A dir covers every file and dir
-#          inside it; no other entry may lie inside it.
+#          inside it; no other entry may lie inside it. No PATH may be in
+#          both lists, or twice in one.
 #   OWNER  human (written before the freeze) or agent (written in the agent's
 #          session; judged and built from the agent's folder).
 #   AUDIT  required, optional or none (README, "What's here"). An agent entry
@@ -17,47 +21,25 @@
 #            judge  the two trees audit.sh judges;
 #            build  the tree build.sh builds the library in.
 # An entry is frozen when its OWNER is human and its AUDIT isn't none or its
-# TREES isn't "-". The scripts stop unless every frozen entry is in HEAD, as a
+# TREES isn't "-". The scripts stop unless both lists are files in HEAD that
+# match it on disk and in the index, every frozen entry is in HEAD, as a
 # file or a dir as its PATH says, and matches it on disk and in the index (a
 # frozen dir may hold no untracked file, ignored ones included, since trees
 # are copied from disk), and unless every file git tracks in this folder is
-# an entry or lies inside a dir entry.
+# an entry or lies inside a dir entry, in either list.
 
 # PATH                    OWNER AUDIT    TREES
-files.txt                 human required -
-SPEC.md                   human required agent
-lean/Toy/Spec.lean        human required agent,judge,build
-lean/Challenge.lean       human required agent,judge
-lean/comparator.json      human required agent,judge
-lean/Binding.lean         human required agent,judge
-lean/comparator-binding.json human required agent,judge
-lean/Toy/Export.lean      human required agent,judge,build
+files-infrastructure.txt  human required -
 CheckImplementation.lean  human required agent,judge,build
-lean/lakefile.toml        human required agent,judge,build
-lean/lake-manifest.json   human required agent,judge,build
 lean/lean-toolchain       human required agent,judge,build
-lean/Toy.lean             human required agent,judge,build
 audit.sh                  human required -
-build.sh                  human required -
 run_agent.sh              human required -
 sandbox/common.sh         human required -
 sandbox/judge.json        human required -
 sandbox/agent.json        human required -
-c/toy_shim.c              human required agent,build
-expenses_lean.py          human required -
-boundary.py               human required -
-lean/Toy/SpecChecks.lean  human optional agent,judge,build
-categorize_ref.py         human optional -
-c/test_shim.c             human none     build
-SPEC-NOTES.md             human none     agent
-lean/Toy/Categorize.lean  agent none     agent,judge,build
-lean/Solution.lean        agent none     agent,judge
-README.md                 human none     -
-expenses.py               human none     -
+README-infrastructure.md  human none     -
 attacks.sh                human none     -
 attacks/                  human none     -
 sandbox_tests.sh          human none     -
 files_tests.sh            human none     -
 allowlist_tests.sh        human none     -
-difftest.py               human none     -
-sample.csv                human none     -

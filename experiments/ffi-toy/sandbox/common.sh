@@ -25,12 +25,15 @@
 # srt also blocks writes to shell start-up files, .git/hooks, .git/config and
 # a few others even inside "." (srt README, "Mandatory Deny Paths").
 #
-# Callers set HERE (this toy folder) before sourcing. All three scripts use
+# Callers set HERE (the problem's folder) before sourcing. All three scripts use
 # this repository's HEAD as the audited commit (check_clean); until Dec 4 they
-# took its hash as an argument. Which file goes where: files.txt (its header
-# defines the format); until Dec 5 the trees were exported with git archive.
+# took its hash as an argument. Which file goes where: the file lists,
+# files-infrastructure.txt and files-problem.txt (the first's header defines
+# the format); until Dec 5 the trees were exported with git archive, and
+# until Dec 6 there was one list, files.txt.
 
 SRT_VERSION=1.0.0
+FILE_LISTS=(files-infrastructure.txt files-problem.txt)
 ENTRIES=(); declare -gA KIND=() OWNER=() AUDIT=() TREES=()  # filled by read_files
 
 # Stop unless srt is the version these scripts were audited with. Sets SRT to
@@ -41,54 +44,62 @@ check_srt() {
   [ "$v" = "$SRT_VERSION" ] || { echo "srt $v found; audited with $SRT_VERSION"; exit 1; }
 }
 
-# read_files: parse files.txt into ENTRIES (the paths, in order, without a
-# dir's final "/") and KIND (file or dir, from that "/"), OWNER, AUDIT and
+# read_files: parse the file lists into ENTRIES (the paths, in order, without
+# a dir's final "/") and KIND (file or dir, from that "/"), OWNER, AUDIT and
 # TREES, each indexed by path. Stop on any line that breaks the format in
-# files.txt's header.
+# files-infrastructure.txt's header.
 read_files() {
-  local line path kind owner audit trees extra n=0 t d p
+  local list d p
   ENTRIES=(); KIND=(); OWNER=(); AUDIT=(); TREES=()
+  for list in "${FILE_LISTS[@]}"; do read_list "$list"; done
+  for d in "${ENTRIES[@]}"; do
+    [ "${KIND[$d]}" = dir ] || continue
+    for p in "${ENTRIES[@]}"; do
+      case "$p" in "$d"/*) echo "file lists: $p lies inside the dir $d/"; exit 1 ;; esac
+    done
+  done
+}
+
+# read_list LIST: add the entries of the file list LIST to ENTRIES and the
+# arrays indexed by path, stopping on a path already added from either list.
+read_list() {
+  local list="$1" line path kind owner audit trees extra n=0 t
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
     read -r path owner audit trees extra <<< "${line%%#*}"
     [ -n "$path" ] || continue
-    [ -n "$trees" ] && [ -z "$extra" ] || files_error $n "not four columns"
-    [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]] || files_error $n "bad character in path"
+    [ -n "$trees" ] && [ -z "$extra" ] || files_error "$list" $n "not four columns"
+    [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]] || files_error "$list" $n "bad character in path"
     case "$path" in */) kind=dir; path="${path%/}" ;; *) kind=file ;; esac
     case "/$path/" in
-      *//*|*/./*|*/../*) files_error $n "empty, \".\" or \"..\" part in path" ;;
+      *//*|*/./*|*/../*) files_error "$list" $n "empty, \".\" or \"..\" part in path" ;;
     esac
-    [ -z "${KIND[$path]+set}" ] || files_error $n "path listed twice"
-    case "$owner" in human|agent) ;; *) files_error $n "OWNER must be human or agent" ;; esac
-    case "$audit" in required|optional|none) ;; *) files_error $n "AUDIT must be required, optional or none" ;; esac
-    [ "$owner" = human ] || [ "$audit" = none ] || files_error $n "an agent entry must have AUDIT none"
+    [ -z "${KIND[$path]+set}" ] || files_error "$list" $n "path listed twice"
+    case "$owner" in human|agent) ;; *) files_error "$list" $n "OWNER must be human or agent" ;; esac
+    case "$audit" in required|optional|none) ;; *) files_error "$list" $n "AUDIT must be required, optional or none" ;; esac
+    [ "$owner" = human ] || [ "$audit" = none ] || files_error "$list" $n "an agent entry must have AUDIT none"
     if [ "$trees" != - ]; then
       for t in ${trees//,/ }; do
-        case "$t" in agent|judge|build) ;; *) files_error $n "unknown tree $t" ;; esac
+        case "$t" in agent|judge|build) ;; *) files_error "$list" $n "unknown tree $t" ;; esac
       done
-      [[ "$trees" =~ ^[a-z]+(,[a-z]+)*$ ]] || files_error $n "TREES must be names separated by single commas"
-      [ "$(tr ',' '\n' <<< "$trees" | sort | uniq -d)" = "" ] || files_error $n "tree listed twice"
+      [[ "$trees" =~ ^[a-z]+(,[a-z]+)*$ ]] || files_error "$list" $n "TREES must be names separated by single commas"
+      [ "$(tr ',' '\n' <<< "$trees" | sort | uniq -d)" = "" ] || files_error "$list" $n "tree listed twice"
     fi
     ENTRIES+=("$path"); KIND[$path]=$kind; OWNER[$path]=$owner; AUDIT[$path]=$audit; TREES[$path]=$trees
-  done < "$HERE/files.txt"
-  for d in "${ENTRIES[@]}"; do
-    [ "${KIND[$d]}" = dir ] || continue
-    for p in "${ENTRIES[@]}"; do
-      case "$p" in "$d"/*) echo "files.txt: $p lies inside the dir $d/"; exit 1 ;; esac
-    done
-  done
+  done < "$HERE/$list"
 }
-files_error() { echo "files.txt line $1: $2"; exit 1; }
+files_error() { echo "$1 line $2: $3"; exit 1; }
 
 # is_frozen PATH: true when the entry is human-written and either audited or
-# in some tree (files.txt's header). in_tree PATH TREE: true when the entry
+# in some tree (files-infrastructure.txt's header). in_tree PATH TREE: true when the entry
 # goes into TREE.
 is_frozen() { [ "${OWNER[$1]}" = human ] && { [ "${AUDIT[$1]}" != none ] || [ "${TREES[$1]}" != - ]; }; }
 in_tree()   { case ",${TREES[$1]}," in *",$2,"*) return 0 ;; *) return 1 ;; esac; }
 
-# check_clean: set COMMIT to HEAD's full hash, read files.txt, and stop unless
-# 1. files.txt itself is a file in HEAD that matches it on disk and in the
-#    index (checked before it is read);
+# check_clean: set COMMIT to HEAD's full hash, read the file lists, and stop
+# unless
+# 1. both lists are files in HEAD that match it on disk and in the index
+#    (checked before they are read);
 # 2. every frozen entry is in HEAD, as a file or a dir as its path says, and
 #    matches it on disk and in the index, with no untracked file inside a
 #    frozen dir, so what a human read in this folder is what HEAD holds and
@@ -99,7 +110,7 @@ in_tree()   { case ",${TREES[$1]}," in *",$2,"*) return 0 ;; *) return 1 ;; esac
 check_clean() {
   local p f frozen=()
   COMMIT="$(git -C "$HERE" rev-parse --verify HEAD)"
-  in_head_unchanged files.txt
+  in_head_unchanged "${FILE_LISTS[@]}"
   read_files
   for p in "${ENTRIES[@]}"; do
     if is_frozen "$p"; then frozen+=("$p"); fi
@@ -110,7 +121,7 @@ check_clean() {
     for p in "${ENTRIES[@]}"; do
       [ "${KIND[$p]}" = dir ] && case "$f" in "$p"/*) continue 2 ;; esac
     done
-    echo "tracked file not listed in files.txt: $f"; exit 1
+    echo "tracked file not in the file lists: $f"; exit 1
   done < <(git -C "$HERE" ls-files -z)
 }
 
@@ -120,7 +131,7 @@ check_clean() {
 in_head_unchanged() {
   local p kind want changed
   for p in "$@"; do
-    kind="${KIND[$p]-file}"                     # files.txt is checked before it is read
+    kind="${KIND[$p]-file}"                     # the lists are checked before they are read
     if [ "$kind" = dir ]; then want=tree; else want=blob; fi
     [ "$(git -C "$HERE" cat-file -t "$COMMIT:./$p" 2>/dev/null)" = $want ] \
       || { echo "not a $kind in HEAD: $p"; exit 1; }

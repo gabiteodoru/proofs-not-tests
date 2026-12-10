@@ -9,7 +9,7 @@
 # Not runnable until the agent's session (procedure step 9, handoff section
 # 7b): the baseline needs an implementation and proofs of every theorem in
 # Challenge.lean, and the implementation attacks patch the agent's
-# Categorize.lean. Before running, regenerate attacks/implementation-*.diff and
+# Implementation.lean. Before running, regenerate attacks/implementation-*.diff and
 # the attacks/solution-*.lean files against the agent's code.
 #
 # Each attack gets its own throwaway git repo holding a copy of this folder at
@@ -66,7 +66,7 @@ attack() {
 }
 
 sol()   { echo "cp '$A/solution-$1.lean' lean/Solution.lean"; }
-patch_impl() { echo "patch -s lean/Toy/Categorize.lean < '$A/$1.diff'"; }
+patch_impl() { echo "patch -s lean/Implementation.lean < '$A/$1.diff'"; }
 
 attack baseline            pass "AUDIT PASSED" true true
 
