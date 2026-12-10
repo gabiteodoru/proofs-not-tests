@@ -32,7 +32,8 @@ build_tree build "$WORK/t" "$AGENT"
 # Inside the sandbox, in the tree. First the Lean tools are fixed to the
 # release lean/lean-toolchain pins, and their versions checked (LEAN_PIN in
 # sandbox/common.sh); the same release does the allowlist, Lean -> C and leanc.
-# 0. The implementation file passes the allowlist (before anything is built).
+# 0. The Lake configuration and the implementation file pass their allowlists
+#    (before anything is built).
 # 1. Lean -> C. Builds only the export wrapper and the implementation it
 #    imports: the library needs nothing else, and the proofs are checked by
 #    audit.sh.
@@ -45,6 +46,7 @@ build_tree build "$WORK/t" "$AGENT"
 in_sandbox_lean "$HERE/sandbox/judge.json" "$WORK/t" '
 set -eu
 cd lean
+lean --run ../CheckLakefile.lean
 lean --run ../CheckImplementation.lean Implementation.lean
 P=$(lean --print-prefix)
 mkdir -p ../build

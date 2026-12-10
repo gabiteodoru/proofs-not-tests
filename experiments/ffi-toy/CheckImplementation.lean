@@ -34,7 +34,9 @@ so the file is rejected at the first one), and through `namespace` and `open`
 activating scoped syntax. `open` is rejected; `namespace` is allowed only into
 namespaces with no scoped entries of any kind. FILE's bytes must be UTF-8
 without carriage returns, other control characters (tab included) or a byte
-order mark, so that no text normalisation can differ.
+order mark, so that no text normalisation can differ. The parse uses default
+options; the build's come from the Lake configuration, where
+`CheckLakefile.lean` allows only ones that don't change parsing.
 
 The lists are provisional (the user, Dec 6): short on purpose, to be widened
 only after each addition is checked.

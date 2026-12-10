@@ -18,6 +18,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
   - `lean/Binding.lean` and `lean/comparator-binding.json`: the binding challenge, run as a second comparator check. `Binding.lean` imports the agent's implementation and states `Toy.c1` as `Challenge.lean` does, so the comparator requires the solution's `categorizeFFI`, body included, to be the implementation file's: the proofs are about the code `build.sh` compiles.
   - `lean/Toy/Export.lean`: the export wrapper: gives the C symbol `toy_categorize` to a function that calls `categorizeFFI`. Frozen, so Lean resolves the name and the agent's file needs no `@[export]`.
   - `CheckImplementation.lean`: the allowlist for the implementation file (draft, Dec 6). It parses `Implementation.lean` with Lean's own parser, before anything is built, and rejects it unless every node kind, keyword and symbol, plain attribute and derived class is on its lists; also rules on the text, the imports, and `namespace`/`section`/`end`. So building the implementation runs no agent code, and its compiled code follows its definition (no `#eval`, macros, `implemented_by`, `extern`, `partial`, ...). The tactic list is short and provisional (the user, Dec 6): to be widened only after each addition is checked.
+  - `CheckLakefile.lean`: the allowlist for `lean/lakefile.toml` (draft, Dec 10). It parses the file with Lake's own TOML parser and rejects it unless every key is on its short list, with a value of the listed type, and unless there is no `lakefile.lean`. So every `lean` the build starts parses the implementation as `CheckImplementation.lean` does (which uses default options), and loads no plugin or library of its own (no `moreLeanArgs`, `weakLeanArgs`, `plugins`, `dynlibs`, per-library options, ...).
   - `lean/lakefile.toml` (five libraries: `Toy`, `Challenge`, `Implementation`, `Solution` and `Binding`; `autoImplicit` off), `lean/lake-manifest.json` (no dependencies) and `lean/lean-toolchain` (the pinned Lean version).
   - `lean/Toy.lean`: the `Toy` library's root; imports the spec.
   - `files.txt`: every tracked file here, with its owner, audit attribute and trees (above). It decides what the scripts check and copy, so a wrong line changes what is judged or built.
@@ -46,6 +47,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
   - `sandbox_tests.sh`: runs shell commands inside each srt profile and checks that each forbidden action fails (writing the repository or the home folder, reading `~/.bashrc`, `~/.claude`, `~/.ssh`, the Windows drive, reaching other hosts) and each needed one works. 33 tests, about 11 s (Dec 3).
   - `files_tests.sh`: checks that the scripts' check against HEAD and their tree building follow `files.txt`'s header: 47 cases on a throwaway clone (edited, staged, deleted or untracked frozen files; unlisted files; every format rule; frozen and agent dirs; symlinks). About 11 s, no srt or Lean (Dec 6).
   - `allowlist_tests.sh` and `attacks/allowlist/`: runs `CheckImplementation.lean` on one case per file (expected verdict on its first line), plus a few byte-level cases the script makes. 87 cases, all as expected, about 45 s at 8 at a time (Dec 6).
+  - `lakefile_tests.sh`: runs `CheckLakefile.lean` on Lake configurations it makes, one per case. 24 cases, all as expected, about 10 s (Dec 10).
   - `difftest.py`: a differential test of the Python `categorize` against the Lean one.
   - `sample.csv`: the example input.
 - The audited commit is not recorded in a file the scripts read: they use HEAD and print its hash, and the human compares it with their own record. A public record, if wanted, is a git tag.
@@ -77,6 +79,8 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 - `CheckImplementation.lean`:
   - the agent, in step 8: the rules its implementation file must follow; it can run the checker on its own file;
   - `audit.sh` step 3 and `build.sh`: the check itself, before the implementation is built.
+- `CheckLakefile.lean`:
+  - `audit.sh` step 3 and `build.sh`: the check of `lean/lakefile.toml`, before anything is built.
 - `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain`, `lean/Toy.lean`:
   - every Lean build: the agent's own in step 8, `audit.sh`'s and `build.sh`'s. They fix the Lean version, the libraries and their options (`autoImplicit` off).
 - `audit.sh`:
@@ -134,13 +138,13 @@ Three parts, all on one commit: the one you read. Record its hash yourself (`git
    - `lean/Challenge.lean`: each theorem states a claim from `Spec.lean` about `categorizeFFI`, declared there as a definition hole; it imports nothing the agent writes.
    - `lean/comparator.json`: it must name every theorem in `Challenge.lean` and the hole `Toy.categorizeFFI`, and permit only `propext`, `Quot.sound` and `Classical.choice`.
    - `lean/Binding.lean` and `lean/comparator-binding.json`: `Toy.c1` stated as in `Challenge.lean`, about the agent's own `categorizeFFI`.
-   - `CheckImplementation.lean`: the allowlist; its lists are commented.
+   - `CheckImplementation.lean` and `CheckLakefile.lean`: the allowlists; their lists are commented.
    - `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain`, `lean/Toy.lean`, `files.txt`, `audit.sh`, `sandbox/common.sh` and `sandbox/judge.json`.
    - Then run `./audit.sh AGENT --paranoid`, check that the `audited commit` it prints is the hash you recorded, and see `AUDIT PASSED (paranoid: …)`. Without the flag, only Lean's own kernel checks the proofs, which is faster and fine while working.
    - What `audit.sh` does:
      1. stops unless every frozen file (`files.txt`) is in HEAD with no uncommitted changes, staged or not, and every tracked file is listed, so the judge that runs (`audit.sh`, `files.txt`, `sandbox/common.sh`, `sandbox/judge.json`) and the files judged are the ones you read, committed in HEAD;
      2. builds two trees in a temporary folder, each holding exactly the `files.txt` entries for the judge's tree: the human-written ones copied from this folder, the agent's two from `AGENT`. So the spec judged is the one you read, whatever the agent did to its own copy, and no build output or untracked file is used;
-     3. **`CheckImplementation.lean`**, in the first tree, before anything is built: the implementation file uses only allowed syntax, so building it runs no agent code and its compiled code follows its definition;
+     3. **`CheckLakefile.lean`** and **`CheckImplementation.lean`**, in the first tree, before anything is built: `lean/lakefile.toml` holds only allowed settings, and the implementation file uses only allowed syntax, so building it runs no agent code and its compiled code follows its definition;
      4. **`lake comparator`** (built into Lean 4.36), in the first tree: builds `Challenge` and `Solution` inside a `bwrap` sandbox, and checks that each theorem in `comparator.json` is proven in `Solution` with exactly the statement it has in `Challenge`, using only the permitted axioms, that the solution's `categorizeFFI` has the hole's type, and that the kernel accepts the proof. `--paranoid` re-checks with five independent checkers;
      5. **`lake comparator --config comparator-binding.json`**, in the second tree (so nothing built in step 4 is reused): the solution's `categorizeFFI`, and everything its body uses, is identical to the one built from the implementation file.
    - Steps 3–5 read or build agent-written files, and building Lean can run code, so they run inside srt with `sandbox/judge.json`: no network, writes only in the tree.
@@ -215,6 +219,7 @@ The three words as defined in handoff section 6, "Proven, trusted, out of scope"
   - that `SPEC.md` says what we want, and that `Spec.lean` translates it;
   - that `Challenge.lean`, `comparator.json`, `Binding.lean`, `comparator-binding.json` and `audit.sh` do what they say;
   - `CheckImplementation.lean`: that its lists hold only features that run none of the file's own code during the build and don't change the compiled code. `allowlist_tests.sh` attacks it; it doesn't prove there's no way past it. With it, the library Python loads is compiled from the same definition the proofs are about, up to the compilers;
+  - `CheckLakefile.lean`: that its lists hold only Lake settings that don't change parsing and run no code of their own in the build. `lakefile_tests.sh` tests it;
   - the glue (`expenses_lean.py` and `boundary.py`) and the C shim (`c/toy_shim.c`, about 60 lines): that they pass arguments and results across without changing them, and that the glue enforces the Python type rules (`SPEC.md`, "Boundary"). `difftest.py` tests this but doesn't prove it;
   - `build.sh` and `Toy/Export.lean`: that the library Python loads is compiled from `Implementation.lean` and the wrapper, and that `toy_categorize` is the wrapper. Since `CheckImplementation.lean` bans `@[export]` in the agent's file, the wrapper's is the only one (until Dec 6 a second export of the same name in another module was possible: `notes/lean-learnings.md`, Nov 27).
 - **Trusted, not audited by us:**

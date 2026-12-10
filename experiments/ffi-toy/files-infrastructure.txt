@@ -31,7 +31,8 @@
 # PATH                    OWNER AUDIT    TREES
 files-infrastructure.txt  human required -
 CheckImplementation.lean  human required agent,judge,build
-lean/lean-toolchain       human required agent,judge,build
+CheckLakefile.lean        human required agent,judge,build
+lean/lean-toolchain      human required agent,judge,build
 audit.sh                  human required -
 run_agent.sh              human required -
 sandbox/common.sh         human required -
@@ -43,3 +44,4 @@ attacks/                  human none     -
 sandbox_tests.sh          human none     -
 files_tests.sh            human none     -
 allowlist_tests.sh        human none     -
+lakefile_tests.sh         human none     -
