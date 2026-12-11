@@ -220,7 +220,12 @@ done
 
 # in_sandbox_lean PROFILE DIR COMMAND: in_sandbox, with LEAN_PIN run first, so
 # COMMAND's Lean tools are the pinned release. DIR must hold lean/lean-toolchain.
+# LEAN_ABORT_ON_PANIC=1 makes a panic in any Lean process (the compiler during a
+# build included) end that process with an error, rather than print a message
+# and go on; a compiler panic is how the reserved-name hole showed up
+# (notes/writable-tree.md). The comparator already sets it for its own builds.
 in_sandbox_lean() {
   in_sandbox "$1" "$2" "$LEAN_PIN
+export LEAN_ABORT_ON_PANIC=1
 $3"
 }

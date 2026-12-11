@@ -55,15 +55,15 @@ Before splitting `ChooseAlg.dfy` into a frozen spec and the agent's implementati
   - compile, because a function left without a body passes both verify and audit;
   - never pass `--allow-warnings`;
   - handle `{:options}`, which the audit doesn't report. It seems to accept only an allowlist of options; the list isn't known yet.
-- **Unsolved:** binding `Impl` to the frozen `Spec`. An abstract import replaced by `Impl` doesn't check that `Impl` refines `Spec`, and with it Dafny 4.11.0 proves `false`, with no findings from the audit. The reproduction is in `experiments/dafny-pyjwt/probes/unsound/`: `dafny verify Spec.dfy Impl.dfy Bind2.dfy Z.dfy`. Not reported upstream.
+- **Unsolved:** binding `Impl` to the frozen `Spec`. An abstract import replaced by `Impl` doesn't check that `Impl` refines `Spec`, and with it Dafny 4.11.0 proves `false`, with no findings from the audit. The reproduction is in `experiments/dafny-pyjwt/probes/unsound/`: `dafny verify Spec.dfy Impl.dfy Bind2.dfy Z.dfy`. Known upstream since 2022 (dafny-lang/dafny #2557).
 - **Research answers (Dec 11), in `notes/dafny-judge-research.md`:**
-  - the bug is known and fixed only in a fork (erniecohen/dafny #408);
+  - the bug is known upstream (dafny-lang/dafny #2557, open since 2022) but fixed only in a fork (erniecohen/dafny #408);
   - the recommended binding is none: one `module Impl refines Spec`, enforced by a check on the source text;
   - two more holes, both re-tested: an `{:axiom}` in an `include`d file, and `{:selective_checking}`. Each passes `dafny verify` with exit code 0 and gets 0 audit findings;
   - an empty baseline with `--compare-report` makes the audit fail on findings (tested).
 - **Open, for the user:**
   - Lean or Dafny for PyJWT. The research Claude recommends Lean; its arguments and my corrections are in the same note.
-  - Whether to report the bug upstream.
+  - Whether to comment on #2557 (no new report needed).
 
 ## Known trade-offs, to state fairly
 

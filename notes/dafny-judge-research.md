@@ -6,14 +6,18 @@ Answers from a research Claude to `notes/dafny-research-prompt.md`, received Dec
 - **[research, primary]:** the research Claude read it in Dafny's docs, issues, or source at upstream master `f8d33e1` (Dec 9, 2026).
 - **[research, inferred]:** the research Claude's reasoning, untested.
 
-The research Claude couldn't search dafny-lang/dafny's issue tracker directly (GitHub blocks automated issue search), so upstream coverage comes from web search. Nothing was posted or filed.
+The research Claude couldn't search dafny-lang/dafny's issue tracker directly (GitHub blocks automated issue search), so its upstream coverage comes from web search. Claude Code searched the tracker for the import bug later on Dec 11 and found #2557 (section 1); the other bugs' upstream status is unsearched. Nothing was posted or filed.
 
 ## 1. The abstract-import soundness bug
 
-- **Upstream:** no issue, PR or changelog entry found. Upstream master on Dec 9, 2026 still has the code path [research, primary].
-- **Known in a fork:** erniecohen/dafny issue #408, fixed there in Nov 2026 and folded into PR #470, against the fork's `review/4.11.0` branch. Nothing shows it was sent upstream. The fix makes `RefinementTransformer.PreResolve` require that the bound module is the abstract one or refines it. A hidden `--legacy-unchecked-import-binding` restores the old rule.
-- **Found independently:** mack-dot/forge PR #94 (Nov 22, 2026). Their gate escaped the bug only because a byte-level check on the source rejected that form first.
-- **Not intended:** the docs say the check happens. The tutorial says the concrete module must explicitly refine the abstract one, and the reference manual says so in §4.6 and §10. This is a gap between the docs and the behaviour.
+- **Upstream record, the one to cite:** [dafny-lang/dafny #2557](https://github.com/dafny-lang/dafny/issues/2557), "Missing refinement check for functions with bodies", opened Aug 5, 2022 and still open on Dec 11, 2026. [Read by Claude Code.]
+  - It's our bug: an abstract import replaced by a module that doesn't refine the original. The title is narrower than the bug, because our probe's replaced function has no body in the abstract module. That's probably why the web search missed it.
+  - A comment posted minutes later gives a public proof of `false`.
+  - It credits Rustan Leino, Dafny's creator, and is labelled "priority: next" and "introduced: pre-2012". So the maintainers have known since 2022.
+- **Still unfixed:** in 4.11.0, the latest release [tested]; and on master, by reading the code [research, primary, Dec 9; Claude Code, Dec 11]. We haven't run it on a master build.
+- **Rediscovered in a fork:** erniecohen/dafny issue #408 (Nov 16, 2026), fixed there by [PR #444](https://github.com/erniecohen/dafny/pull/444), merged Nov 17 into the fork's `review/4.11.0` branch (not PR #470, as the research Claude said: that one only merges in #444's branch). No upstream fix found. [Read by Claude Code.] Not established as independent: its text, unnumbered, says "an open upstream issue reports the compiled form", probably #2557, whose first example crashes at run time. But it also says the bug was found while testing a refinement plan. The fix makes `RefinementTransformer.PreResolve` require that the bound module is the abstract one or refines it. A hidden `--legacy-unchecked-import-binding` restores the old rule.
+- **Rediscovered by us** (Dec 10, 2026, before we knew of #2557) **and by the Forge project**, in [mack-s-org/forge-lab PR #94](https://github.com/mack-s-org/forge-lab/pull/94) (Nov 22, 2026; merged) [read by Claude Code]. Cite that link: the `mack-dot/forge` address the research Claude gave no longer works. The PR mentions neither #2557 nor the fork. They tested it on their own gate: Dafny accepts a ledger that deletes every balance, and only a byte-level check on the source, before Dafny runs, rejects it.
+- **Not intended:** the docs say the check happens. The tutorial says the concrete module must explicitly refine the abstract one. The reference manual, on master Dec 11 [read by Claude Code]: "When you refine an abstract import into a concrete one Dafny checks that the concrete module is a refinement of the abstract one" (§4.6), and "Dafny checks that the refining import _adheres_ to the abstract import" (§10). This is a gap between the docs and the behaviour.
 - **Cause** [research, primary], in `Source/DafnyCore/Rewriters/RefinementTransformer.cs`:
   - `CheckIsRefinement` exists but is only called from `MergeTopLevelDecls`.
   - Import declarations never set `IsRefining`, so an abstract import replaced in a refining module skips the check.
@@ -25,11 +29,12 @@ The research Claude couldn't search dafny-lang/dafny's issue tracker directly (G
   - #410: name capture by declarations a refinement adds.
   - #411: `dafny verify` skips members a refining module inherits unchanged.
   - #412: a statement skeleton (`...`) can add a state-changing call.
-- **Possibly reportable upstream:** whether to report it, and under whose name, is for the user to decide. The fork's fix and issue text exist, so an upstream report could point to them.
+- **Reporting:** no new issue needed. Possible instead: a comment on #2557 saying it still happens on 4.11.0, that function bodies don't matter, what the cause is, and where the fork's fix is (PR #444). The user's call; nothing posted.
+- **For the write-up:** not an obscure new bug but a soundness hole known since 2022, with a public proof of `false` in the issue itself, still unfixed, while the manual says the check happens. Say it was "rediscovered at least three times in 2026" (the fork, Forge, us), not "independently". It fits the argument that Dafny's development assumes cooperative authors (that's our interpretation: no maintainer says so).
 
 ## 2. Binding the implementation to the frozen spec
 
-- **Recommended: no binding step.** The spec's properties stay as bodyless lemmas inside `Spec`. The agent supplies exactly one `module Impl refines Spec`, and the judge verifies only `Spec.dfy` and `Impl.dfy`. This relies on member-level refinement checks, which work [tested Dec 10: no added `requires`, no changed bodies, `ensures` inherited]. On 4.11.0, only a check on the source text guarantees the agent didn't use another form (mack-dot/forge does this).
+- **Recommended: no binding step.** The spec's properties stay as bodyless lemmas inside `Spec`. The agent supplies exactly one `module Impl refines Spec`, and the judge verifies only `Spec.dfy` and `Impl.dfy`. This relies on member-level refinement checks, which work [tested Dec 10: no added `requires`, no changed bodies, `ensures` inherited]. On 4.11.0, only a check on the source text guarantees the agent didn't use another form (Forge, now mack-s-org/forge-lab, does this).
 - **Other options considered:**
   - **Replaceable modules** (`replaceable module Spec`, `module Impl replaces Spec`): the user guide (§13.8.3) says the same rules apply as for refining an abstract module, and there's no import binding, so the bug above doesn't apply. But fork #405 is a hole in `replaces`, and whether the audit treats the replacement as concrete is unknown [research, inferred].
   - **A frozen trait with an agent-written class:** extending a trait from another module needs `{:termination false}` or `@AssumeCrossModuleTermination` (fork #211, upstream #1588). So the class would have to sit in the spec file. A poor fit.
@@ -144,7 +149,7 @@ My note: the source check in step 2 does the real work, as `CheckImplementation.
 
 ## The research Claude's language recommendation (Dec 11), with corrections
 
-The user asked it to compare Lean and Dafny for the project. It recommends Lean, with Dafny as a contrast section in the write-up. **The user hasn't decided.** Its main arguments:
+The user asked it to compare Lean and Dafny for the project. It recommends Lean, with Dafny as a contrast section in the write-up. **Decided Dec 11 (the user): Lean first; then review and decide whether to also do Dafny.** The user's reasoning, from a later exchange with the research Claude: of the two, only Lean has built tools for untrusted input (the comparator, independent kernels, a kernel security process), though they cover proofs, not the compiled code; Dafny's adversarial checks are third-party keyword filters, and with no proof certificate it can't be re-checked independently. The compiler path (`_unsafe_rec`, `implemented_by`, `extern`) is a gate we build ourselves in either language. Its main arguments:
 
 - **For Lean:**
   - a small kernel, which independent checkers can re-check;
@@ -216,10 +221,10 @@ The user noticed that Dafny's holes appeared within an hour of probing, while Le
   - Lean's kernel is also battle-tested: Mathlib runs a huge volume through it, and in 2026 it faced deliberate red-teaming. Dafny's refinement corner sees cooperative industrial code and few abstract imports.
 - **Selection effects to admit in the write-up:**
   - **Count accurately.** Of what we found in Dafny:
-    - one soundness bug: the abstract import, which proves `false`;
+    - one soundness bug: the abstract import, which proves `false`. Known upstream since 2022 (#2557), so present it as a rediscovery;
     - two gaps in `dafny audit`: `include`d files, and `{:selective_checking}`. The audit exists to list the assumptions a proof depends on, so these are arguably audit bugs, but not soundness bugs;
     - two documented traps for a judge: the audit's exit code 0, and the unflagged bodyless function.
     - The research Claude guessed a different three; the count above is the accurate one.
-  - We probed Dafny exactly where we were binding the spec, as the first users of that adversarial use case. In Lean we relied on a comparator built for adversarial use.
+  - We probed Dafny exactly where we were binding the spec, an adversarial use case with few users (not the first: Forge hit the same bug in its own gate in Nov 2026). But the bug isn't only a product of our probing: #2557 reported it in 2022, with no adversarial setting mentioned. In Lean we relied on a comparator built for adversarial use.
   - One project in two languages is a sample of one. It agrees with the architectural argument but doesn't prove it.
-- **Draft wording for the write-up** (the research Claude's, adjusted): "In Dafny, ordinary use of an uncommon feature reached a soundness bug. In Lean, the kernel held, and the failures came from the compiler path and from our own gate. That's the difference you'd expect between a large trusted base and a small kernel that checks a proof certificate."
+- **Draft wording for the write-up** (the research Claude's, adjusted): "In Dafny, ordinary use of an uncommon feature reached a soundness bug, one reported in 2022 with a proof of `false` (dafny-lang/dafny #2557) and still unfixed. In Lean, the kernel held, and the failures came from the compiler path and from our own gate. That's the difference you'd expect between a large trusted base and a small kernel that checks a proof certificate."

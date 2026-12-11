@@ -15,18 +15,37 @@ first reason it fails otherwise.
 Why it exists: building a Lean file runs any code the file asks Lean to run
 (`#eval`, macros, elaborators, `initialize`, ...), and some features make the
 compiled code differ from the definition the kernel checks (`implemented_by`,
-`extern`, `partial`, ...). This program reads FILE as text and rejects it,
+`extern`, `partial`, a name Lean reserves such as `X._unsafe_rec`, ...). This
+program reads FILE as text and rejects it,
 before anything is built, unless every piece of its syntax is on a short list
 of features that run no code of the file's own during the build and don't
 change the compiled code. Then the proofs, the audit's builds and `build.sh`
 all get the same definition from FILE. Notes: `notes/writable-tree.md`.
 
+The invariant every list entry must keep (Dec 11): in an accepted FILE,
+1. no term or command written in FILE is executed as a program (compiled or
+   interpreted) during the build; reducing terms inside the type checker, as
+   `decide` and `simp` do, is not executing them;
+2. nothing in FILE changes what the compiled code computes, compared with the
+   definition the kernel checks (`@[inline]` changes how it compiles, not what
+   it computes).
+Checked, not proved, by a grep of Lean 4.36's source for Lean's evaluation
+functions and the C++ functions that run code, Dec 11 (`notes/writable-tree.md`,
+"Allowlist: next steps"). Each call found runs a term from a syntax kind this
+program rejects, or a constant registered by an attribute or command, which
+FILE can't add, except two that evaluate a constant named in FILE: `autoParam`
+and `ParserDescr`, closed by `bannedComponents` (`notes/writable-tree.md`, "The
+autoParam hole"). The six allowed deriving handlers call none
+of them and add no attribute that changes compiled code. Other routes to
+execution are a known risk.
+
 How: it parses FILE with Lean's own parser, in the environment FILE's build
 will use (its imports, which must be among the IMPORTs), one command at a
 time, without elaborating anything, and visits every node of every command.
 Each node's kind must be in `allowedKinds`, with the extra conditions in
-`checkNode`. Atoms (keywords, punctuation) aren't checked: a different
-keyword gives a different kind.
+`checkNode`, and each atom (keyword, punctuation) outside literals in
+`allowedAtoms`: some keywords change a command's meaning without changing its
+kind.
 
 Why the parse matches the real build's: the parser's state changes during a
 file only through commands that declare syntax or set options (all rejected,
@@ -141,6 +160,23 @@ def allowedAtoms : List String := [
   "∧", "∈"
 ]
 
+/-- Name components no identifier may have, wherever it occurs (a reference, a
+type, a declared name). `autoParam T tac` makes Lean evaluate the file's
+constant `tac`, of type `Syntax`, and run the result as a tactic, during the
+build (`notes/writable-tree.md`, "The autoParam hole"). The pretty printer
+evaluates a `ParserDescr` constant named after a syntax kind
+(`PrettyPrinter.runForNodeKind`). An implementation has no use for any of
+them. Banning `autoParam` closes the hole; the others are a second layer. Any
+component, not only the last, so that `Lean.Syntax.node` is caught. -/
+def bannedComponents : List String :=
+  ["autoParam", "Syntax", "ParserDescr", "TrailingParserDescr"]
+
+/-- Whether `n` has a component in `bannedComponents`. -/
+def hasBannedComponent : Name → Bool
+  | .anonymous => false
+  | .str p h => bannedComponents.contains h || hasBannedComponent p
+  | .num p _ => hasBannedComponent p
+
 /-- Kinds whose atoms are literal text (string, number and character literals,
 doc comment text), not keywords. -/
 def literalKinds : List Name :=
@@ -179,6 +215,23 @@ def components : Name → Option (List String)
   | .str p h => if h == "_root_" then none else (components p).map (· ++ [h])
   | .num .. => none
 
+/-- Whether a name FILE declares is allowed: every component a plain string not
+starting with `_`. Lean reserves names of that form for its own declarations,
+and one, `X._unsafe_rec`, replaces `X`'s compiled code without changing the
+`X` the kernel checks (`notes/writable-tree.md`, "The reserved-name hole").
+Names are compared parsed, so `«_unsafe_rec»` counts too. -/
+def isAllowedDeclName : Name → Bool
+  | .anonymous => true
+  | .str p h => !h.startsWith "_" && isAllowedDeclName p
+  | .num .. => false
+
+/-- Fails unless `id`, the name a declaration in `stx` declares, is an
+identifier and allowed. -/
+def checkDeclName (stx id : Syntax) : M Unit := do
+  unless id.isIdent do fail stx "expected the declared name here"
+  unless isAllowedDeclName id.getId do
+    fail stx s!"declared name `{id.getId}` has a component starting with `_`"
+
 /-- Whether any scoped extension (parser, macros, instances, simp sets, ...) has
 entries for `ns` in `env`. -/
 def hasScopedEntries (env : Environment) (ns : Name) : IO Bool := do
@@ -200,11 +253,21 @@ def checkNode (env : Environment) (stx : Syntax) : M Unit := do
   | `Lean.Parser.Command.derivingClass =>
     for n in idents stx do
       unless allowedDerive.contains n do fail stx s!"deriving `{n}` is not allowed"
+  -- Every node that declares a name (`isAllowedDeclName`); the namespace's is
+  -- checked below. `let rec` would be another, but its kind isn't allowed.
+  | `Lean.Parser.Command.declId => checkDeclName stx stx[0]
+  | `Lean.Parser.Command.structSimpleBinder => checkDeclName stx stx[1]
+  | `Lean.Parser.Command.ctor => checkDeclName stx stx[3]
+  | `Lean.Parser.Term.letRecDecl =>
+    -- a `where` function: `letRecDecl` → `letDecl` → `letIdDecl` or
+    -- `letEqnsDecl` → `letId` → the name
+    checkDeclName stx stx[2][0][0][0]
   | `Lean.Parser.Command.namespace =>
     let some cs := components stx[1].getId
       | fail stx "namespace name must be plain name components, without `_root_`"
     -- One scope per component; each new namespace activates its scoped entries.
     for h in cs do
+      if h.startsWith "_" then fail stx s!"namespace `{h}` starts with `_`"
       let ns := Name.str (currNamespace (← get)) h
       if (← hasScopedEntries env ns) then
         fail stx s!"namespace `{ns}` has scoped entries, which `namespace` would activate"
@@ -244,7 +307,9 @@ partial def visit (env : Environment) (stx : Syntax) (parent : Name := .anonymou
   | .atom _ v =>
     unless literalKinds.contains parent || allowedAtoms.contains v do
       fail stx s!"keyword or symbol `{v}` is not allowed"
-  | .ident .. => pure ()
+  | .ident _ _ n _ =>
+    if hasBannedComponent n then
+      fail stx s!"identifier `{n}` is not allowed: it has a component in `bannedComponents`"
   | .node _ k args =>
     unless allowedKinds.contains k do fail stx s!"syntax kind `{k}` is not allowed"
     checkNode env stx
