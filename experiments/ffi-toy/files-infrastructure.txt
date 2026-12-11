@@ -13,8 +13,8 @@
 #          both lists, or twice in one.
 #   OWNER  human (written before the freeze) or agent (written in the agent's
 #          session; judged and built from the agent's folder).
-#   AUDIT  required, optional or none (README, "What's here"). An agent entry
-#          is none.
+#   AUDIT  required, optional or none (README-infrastructure.md, "Files and
+#          their attributes"). An agent entry is none.
 #   TREES  the trees that get the entry, comma-separated, or "-" for none:
 #            agent  the agent's copy (run_agent.sh); agent entries come from
 #                   this folder, as placeholders;

@@ -7,10 +7,11 @@ A public portfolio repo: a Lean proof that the fix for PyJWT CVE-2026-48523 (an 
 1. `verified-auth-benchmark-handoff.md`, **section 7b only** ("Session state"): what's done, what's next, how the user works. Read section 6 too if the task is about the plan or the write-up.
 2. `notes/cve-2026-48523.md`: the bug, the decision logic, the spec (decisions D1–D6, agreed with the user; don't reopen them unless asked), and the Lean modeling plan.
 3. Only when the task touches it:
-   - `experiments/ffi-toy/README.md`: calling compiled Lean from Python (build steps, ownership rules, packaging limits).
+   - `experiments/ffi-toy/README.md`: the toy problem: calling compiled Lean from Python (build steps, ownership rules, packaging limits), its files, results, findings, and what's proven.
+   - `experiments/ffi-toy/README-infrastructure.md`: what stays the same across problems: the file attributes, the judge (`audit.sh` and its checks), the sandbox, the problem layout, their tests, and what they ask you to trust.
    - `notes/python-lean-contract-gaps.md`: Python vs Lean primitives with different contracts.
    - `notes/audit-integrity.md`: whether the proven claim is the one a human audited (shadowing, the comparator, binding the audited spec to the judged one, team-level spec ownership).
-   - `notes/sandbox-plan.md`: the srt sandboxes for the agent and the judge (decisions, steps, test results), and how `audit.sh`, `build.sh` and `run_agent.sh` check the frozen files against the audited commit (HEAD) and build their trees from the toy's `files.txt`.
+   - `notes/sandbox-plan.md`: the srt sandboxes for the agent and the judge (decisions, steps, test results), and how `audit.sh`, `build.sh` and `run_agent.sh` check the frozen files against the audited commit (HEAD) and build their trees from the file lists (`files-infrastructure.txt`, `files-problem.txt`; one `files.txt` until Dec 6).
    - `notes/infra-split-plan.md`: separating the infrastructure (the judge, sandbox, file lists, sample problem) from each problem: terms, decisions, agreed file names, steps.
    - `notes/writable-tree.md`: the hole found Dec 6 (agent code in `audit.sh`'s builds can rewrite the checker or its input), its root cause (the challenge imported the implementation), the fix for the proofs (a definition hole), and the binary gap's fix (the allowlist `CheckImplementation.lean`, the export wrapper and the binding check), built and tested Dec 6.
    - `notes/post-build-check.md`: the check of the compiled implementation's records after `build.sh`'s Lean build (`CheckBuild.lean`): why, where it runs, the experiment, the four rules, tests (done Dec 11).
