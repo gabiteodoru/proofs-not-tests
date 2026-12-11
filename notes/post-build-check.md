@@ -22,7 +22,7 @@ Status: done Dec 11 (steps 1-5). `CheckBuild.lean` is written, run by `build.sh`
   - in `audit.sh`, the agent's proof file is built in the same tree, and its code (tactics, metaprograms) can rewrite `Implementation`'s built files before the check reads them. In `build.sh`, the allowlist ensures no agent code runs, so it is the one place where the check's input can be trusted;
   - the shipped library comes only from `build.sh`; checking another build says nothing direct about it. The audit decides the proofs, the build decides that the library matches what was proved;
   - nothing bad ships without it: `build.sh` fails closed.
-  - The cost: an agent's work can pass the audit and fail the build. Optional, separate fix: make passing `build.sh` (or running the check's command) part of the agent's "done" (procedure step 8).
+  - The cost: an agent's work can pass the audit and fail the build. Fixed (decided by the user, Dec 11): passing `build.sh` is part of the agent's "done", and its prompt gives it the check's commands (handoff 7b, procedure step 8).
 - **The file:** a new infrastructure file beside `CheckImplementation.lean`. Its name is `CheckBuild.lean` (agreed with the user, Dec 11). Audit: required, frozen. Add it to `files-infrastructure.txt`, the README's lists, and "Who uses each frozen file".
 - **How it runs:** `lean --run ../CheckBuild.lean` in the tree's `lean/`, so that `LEAN_PIN` applies. It loads the built `.olean` files with `importModules` and does **not** call `enableInitializersExecution`, so no module code runs when it loads them. The implementation can't declare initializers anyway.
 
