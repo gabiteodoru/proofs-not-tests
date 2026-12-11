@@ -8,6 +8,7 @@ A public portfolio repo: a Lean proof that the fix for PyJWT CVE-2026-48523 (an 
 2. `notes/cve-2026-48523.md`: the bug, the decision logic, the spec (decisions D1–D6, agreed with the user; don't reopen them unless asked), and the Lean modeling plan.
 3. Only when the task touches it:
    - `experiments/ffi-toy/README.md`: the toy problem: calling compiled Lean from Python (build steps, ownership rules, packaging limits), its files, results, findings, and what's proven.
+   - `experiments/ffi-toy/SPEC-infrastructure.md`: the infrastructure's spec (audit: required): its guarantees, each file's requirements, the problem's obligations, what's trusted.
    - `experiments/ffi-toy/README-infrastructure.md`: what stays the same across problems: the file attributes, the judge (`audit.sh` and its checks), the sandbox, the problem layout, their tests, and what they ask you to trust.
    - `notes/python-lean-contract-gaps.md`: Python vs Lean primitives with different contracts.
    - `notes/audit-integrity.md`: whether the proven claim is the one a human audited (shadowing, the comparator, binding the audited spec to the judged one, team-level spec ownership).

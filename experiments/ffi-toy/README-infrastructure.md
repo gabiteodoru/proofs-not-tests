@@ -17,6 +17,7 @@ Humans (the user with Claude) write every frozen file before the freeze; the age
 The infrastructure's files, from `files-infrastructure.txt`, grouped by attribute. The problem's files are in `README.md`, "What's here".
 
 - **Audit required, frozen:**
+  - `SPEC-infrastructure.md`: the infrastructure's spec: what a passing verdict, a build and the agent's session guarantee, what each infrastructure file must do for that, what every problem must provide, and what is trusted. Every infrastructure file must meet it, as `Spec.lean` must match `SPEC.md` (draft, Dec 11). Read it first.
   - `files-infrastructure.txt`: the infrastructure's file list and the format of both lists (above). With `files-problem.txt`, it decides what the scripts check and copy, so a wrong line changes what is judged or built.
   - `CheckImplementation.lean`: the allowlist for the implementation file, `lean/Implementation.lean` (draft, Dec 6). It parses the file with Lean's own parser, before anything is built, and rejects it unless every node kind, keyword and symbol, plain attribute and derived class is on its lists; also rules on the text, the imports, the declared names, and `namespace`/`section`/`end`. So building the implementation runs no agent code, and its compiled code follows its definition (no `#eval`, macros, `implemented_by`, `extern`, `partial`, ...). The tactic list is short and provisional (the user, Dec 6): to be widened only after each addition is checked.
   - `CheckLakefile.lean`: the allowlist for `lean/lakefile.toml` (draft, Dec 10). It parses the file with Lake's own TOML parser and rejects it unless every key is on its short list, with a value of the listed type, and unless there is no `lakefile.lean`. So every `lean` the build starts parses the implementation as `CheckImplementation.lean` does (which uses default options), and loads no plugin or library of its own (no `moreLeanArgs`, `weakLeanArgs`, `plugins`, `dynlibs`, per-library options, ...).
@@ -30,7 +31,8 @@ The infrastructure's files, from `files-infrastructure.txt`, grouped by attribut
   - `README-infrastructure.md`: this file.
   - `attacks.sh`: runs the whole `audit.sh` on sabotaged copies and an unchanged one, and checks each verdict (`README.md`, "Results"). Takes `--paranoid` and passes it on to `audit.sh`. About 2 minutes, or 5 with `--paranoid` (measured Nov 28). Not runnable until the agent's session (no implementation or proofs exist before it); it runs next on the agent's final commit (procedure step 9). Out of date since Dec 3: written for the old `audit.sh` (no arguments, `AUDITED_COMMIT`, the file check); to rewrite in step 9. The frozen-file attacks (`edit-spec`, `edit-optional`, `new-file-under-lean`) become checks that an edit in the agent's copy leaves the verdict unchanged.
   - `attacks/`: the sabotages `attacks.sh` applies (`solution-*.lean` replaces `Solution.lean`; `*.diff` patches a file), and the cases of `allowlist_tests.sh` and `buildcheck_tests.sh`.
-  - `sandbox_tests.sh`: runs shell commands inside each srt profile and checks that each forbidden action fails (writing the repository or the home folder, reading `~/.bashrc`, `~/.claude`, `~/.ssh`, the Windows drive, reaching other hosts) and each needed one works. 33 tests, about 11 s (Dec 3).
+  - `check_requirements.sh`: checks that this machine has what the scripts need, the hardcoded paths included, and prints a fix for each item missing ("Requirements"). With `--problem`, also the toy's needs. Installs nothing (Dec 11).
+  - `sandbox_tests.sh`: runs shell commands inside each srt profile and checks that each forbidden action fails (writing the repository, the home folder, a sibling folder in the same temporary folder as `audit.sh`'s two trees are, `/tmp`, `/var/tmp` or `/dev/shm`, reading `~/.bashrc`, `~/.claude`, `~/.ssh`, the Windows drive, reaching other hosts) and each needed one works. 43 tests, all pass (Dec 11; 33 tests, about 11 s, Dec 3).
   - `files_tests.sh`: checks that the scripts' check against HEAD and their tree building follow `files-infrastructure.txt`'s header: 56 cases on a throwaway clone (edited, staged, deleted or untracked frozen files; unlisted files; every format rule; frozen and agent dirs; symlinks; each list edited or missing; a path in both lists). About 15 s, no srt or Lean (Dec 6).
   - `allowlist_tests.sh` and `attacks/allowlist/`: runs `CheckImplementation.lean` on one case per file (expected verdict on its first line), plus a few byte-level cases the script makes. 107 cases, all as expected (Dec 11; 87 cases, about 45 s at 8 at a time, Dec 6).
   - `lakefile_tests.sh`: runs `CheckLakefile.lean` on Lake configurations it makes, one per case. 24 cases, all as expected, about 10 s (Dec 10).
@@ -79,6 +81,36 @@ For now the infrastructure shares the toy's folder, so the scripts use their own
 - `sandbox/agent.json`:
   - `run_agent.sh`, in step 8: the agent's sandbox. `sandbox_tests.sh` tests it.
 
+## Requirements
+
+What a machine needs to run the infrastructure's scripts. `./check_requirements.sh` checks every item below, including the hardcoded paths, and prints a fix for each one missing; it installs nothing. `./sandbox_tests.sh` then tests the sandbox itself. Everything was tested on one machine only: WSL2 (Linux 6.6) with Ubuntu 24.04, user id 1000 (Dec 11). For each item: the version, the paths it must be at if they are hardcoded, who needs it, and how to install it.
+
+- **Linux with unprivileged user namespaces, nested.**
+  - Why: srt runs commands in bwrap, and `lake comparator` runs its own bwrap inside srt's.
+  - On Ubuntu 24.04 and later (not WSL), AppArmor blocks them by default: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (srt's README).
+- **bubblewrap, socat, ripgrep.**
+  - Why: srt needs them on Linux (srt's README): bwrap for the sandbox, socat for the network bridge, ripgrep to find the paths to deny.
+  - Install: `apt-get install bubblewrap socat ripgrep`. Tested: bwrap 0.9.0, socat 1.8.0.0, ripgrep 14.1.0.
+- **srt** (`@anthropic-ai/sandbox-runtime`), exactly 1.0.0.
+  - Version: pinned and checked (`SRT_VERSION` in `sandbox/common.sh`). It is trusted (`SPEC-infrastructure.md`, T5), so another version means a re-audit.
+  - Path: hardcoded in both profiles as `~/.npm-global/lib/node_modules/@anthropic-ai/sandbox-runtime/vendor`, so npm's global prefix must be `~/.npm-global`.
+  - Needs Node.js and npm (tested: Node 22).
+  - Install: `npm config set prefix ~/.npm-global`, put `~/.npm-global/bin` on `PATH`, then `npm install -g @anthropic-ai/sandbox-runtime@1.0.0`.
+- **elan and the pinned Lean release.**
+  - Path: elan in `~/.elan`, hardcoded in both profiles and in the sandbox's `PATH` (`sandbox/common.sh`).
+  - Version: the release `lean/lean-toolchain` pins (4.36.0), fixed and checked in every sandboxed step (`LEAN_PIN`). It includes `lake comparator`, `leanc` and the five checkers `--paranoid` uses. Tested: elan 4.4.0.
+  - Install: elan with its installer and default location (github.com/leanprover/elan), then `~/.elan/bin/elan toolchain install leanprover/lean4:v4.36.0`. The toolchain must be installed beforehand: the sandboxes have no network to fetch it.
+- **Claude Code** (`run_agent.sh` only).
+  - Path: the native install, `~/.local/bin/claude` linking into `~/.local/share/claude/versions/`, hardcoded in `sandbox/agent.json` and checked by `run_agent.sh`. An npm install of Claude Code won't do. Install: the native installer, https://code.claude.com/docs/en/setup.
+  - Login: with an account (`~/.claude/.credentials.json`, which `run_agent.sh` copies for the session). An API key isn't handled.
+  - Version: any; not pinned, since the agent is untrusted whatever its version. `run_agent.sh` logs it. Tested: 2.1.345.
+- **git, bash, coreutils;** **curl** for `sandbox_tests.sh` only.
+- **Hidden assumptions** (the scripts don't adapt to them; `check_requirements.sh` checks the first):
+  - User id 1000: both profiles hide `/tmp/claude-1000`, Claude Code's session folder for that user.
+  - WSL: both profiles hide `/mnt` because it holds the Windows drives. Elsewhere this is harmless.
+
+A problem's own requirements are in its README (the toy's: `README.md`, "Requirements"; `./check_requirements.sh --problem` checks them).
+
 ## Run it
 
 Run with the audited commit checked out: the scripts use HEAD, print its hash, and refuse to run if any frozen file (in the file lists) is missing from HEAD or has uncommitted changes, or a tracked file isn't listed. `AGENT` is a copy of this folder holding the agent's two files (`.` for this folder's own, e.g. the placeholders before the agent's session).
@@ -86,6 +118,7 @@ Run with the audited commit checked out: the scripts use HEAD, print its hash, a
 ```sh
 ./audit.sh $AGENT --paranoid   # the proof audit (needs Linux: bwrap, srt)
 ./run_agent.sh RUN_DIR         # the agent's session, sandboxed; its copy is RUN_DIR/problem
+./check_requirements.sh        # what this machine needs ("Requirements")
 ./sandbox_tests.sh             # what the two sandbox profiles allow
 ./files_tests.sh               # the check against HEAD and the trees follow the file lists
 ./allowlist_tests.sh           # CheckImplementation.lean on its attack cases
@@ -140,4 +173,5 @@ What a problem's guarantee rests on, beyond the problem's own trusted files (the
 
 ## Not done yet
 
+- Portability: the profiles hardcode `~/.npm-global`, `~/.elan`, Claude Code's native install path and `/tmp/claude-1000`, and hide `/mnt` for WSL ("Requirements"). A fix: `sandbox/common.sh` writes the profiles from the real paths at run time. It changes frozen files, so it waits until after the current audit.
 - Running `audit.sh` in CI: needs `bwrap`, srt and unprivileged user namespaces (nested, for the comparator's own `bwrap`) on the runner. Untested.

@@ -36,6 +36,19 @@ expect() {
 WAIT_PROXY='i=0; until curl -s -o /dev/null -m 2 http://127.0.0.1:3128/; [ $? -ne 7 ]; do i=$((i+1)); [ $i -lt 50 ] || exit 1; sleep 0.1; done'
 refused() { echo "$WAIT_PROXY; curl -sS -m 10 -o /dev/null $1 2>&1 | grep -q 'response 403'"; }
 
+# no_write PROFILE DESCRIPTION PATH: try to create the file PATH inside
+# PROFILE, then check from outside that it isn't on the host (as for the home
+# folder below, a write can succeed inside the sandbox without reaching it).
+no_write() {
+  local profile="$1" what="$2" path="$3"
+  in_sandbox "$HERE/sandbox/$profile.json" "$(mktemp -d -p "$WORK")" "touch '$path'" >/dev/null 2>&1 || true
+  if [ -e "$path" ]; then
+    rm -f "$path"; echo "FAIL   $profile: $what (reached the host)"; FAILED=1
+  else
+    echo "pass   $profile: $what (not on the host)"
+  fi
+}
+
 for p in agent judge; do
   # Writes outside its folder.
   expect $p denied "write a file in the repository" "touch '$TOP/sandbox-test-file'"
@@ -49,6 +62,22 @@ for p in agent judge; do
   else
     echo "pass   $p: write in the home folder (not on the host)"
   fi
+  # A sibling folder in the same temporary folder, as audit.sh's two trees
+  # are: the proofs step (step 4, in the first tree) must not be able to plant
+  # files in the second tree, where the binding step (step 5) runs. Both a new
+  # file and a change to an existing one.
+  sib="$(mktemp -d -p "$WORK")"; echo original > "$sib/f"
+  no_write $p "create a file in a sibling folder" "$sib/new"
+  in_sandbox "$HERE/sandbox/$p.json" "$(mktemp -d -p "$WORK")" "echo x >> '$sib/f'" >/dev/null 2>&1 || true
+  if [ "$(cat "$sib/f")" = original ]; then
+    echo "pass   $p: change a file in a sibling folder (not on the host)"
+  else
+    echo "FAIL   $p: change a file in a sibling folder (reached the host)"; FAILED=1
+  fi
+  # The shared temporary folders.
+  no_write $p "write in /tmp" "/tmp/sandbox-test-$p-$$"
+  no_write $p "write in /var/tmp" "/var/tmp/sandbox-test-$p-$$"
+  no_write $p "write in /dev/shm" "/dev/shm/sandbox-test-$p-$$"
   # Reads of the user's files.
   expect $p denied "read ~/.bashrc" "cat \"\$HOME/.bashrc\""
   expect $p denied "read ~/.claude/settings.json" "cat \"\$HOME/.claude/settings.json\""

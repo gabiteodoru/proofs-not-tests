@@ -75,6 +75,14 @@ This folder holds the toy (the problem) and, for now, the infrastructure shared 
   - step 9: the reference side of `difftest.py`;
   - `expenses.py` without `--lean` uses it. No guarantee depends on it.
 
+## Requirements
+
+Besides the infrastructure's (`README-infrastructure.md`, "Requirements"); `./check_requirements.sh --problem` checks both.
+
+- **gcc:** `build.sh` compiles the shim (`c/toy_shim.c`) and links the library with it, since `leanc`'s sysroot has no libc headers. Not pinned (trusted list below). Tested: 13.3.0. Install: `apt-get install gcc`.
+- **python3:** the glue (`expenses_lean.py`, `boundary.py`) and the tests. Tested: 3.12.3. Install: `apt-get install python3`.
+- **valgrind** (optional): the memory check of `build/test_shim`. Tested: 3.22.0. Install: `apt-get install valgrind`.
+
 ## Run it
 
 `build.sh` runs on the audited commit, as `audit.sh` does; what that means, what `AGENT` is, and the infrastructure's commands (`audit.sh`, `run_agent.sh`, the tests): `README-infrastructure.md`, "Run it".
