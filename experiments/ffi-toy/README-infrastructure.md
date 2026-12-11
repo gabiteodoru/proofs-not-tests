@@ -12,7 +12,7 @@ One problem per folder. The scripts find a problem's files at these paths, the s
   - `Implementation.lean`: the agent's implementation, in one file that imports nothing. `audit.sh` (step 3) runs `CheckImplementation.lean` on it, after `CheckLakefile.lean` on `lean/lakefile.toml`.
   - `comparator.json`: the comparator's configuration for the proofs; it names the challenge and solution modules.
   - `comparator-binding.json`: the same for the binding check; it names the problem's binding module.
-- `build.sh AGENT_DIR`: builds the problem's library from the agent's files. Run by hand, after the audit; no infrastructure script runs it.
+- `build.sh AGENT_DIR`: builds the problem's library from the agent's files. Run by hand, after the audit; no infrastructure script runs it. After its Lean build it must run `CheckBuild.lean` in `lean/`, which checks the built module `Implementation`.
 
 Everything else in the folder is named as the problem likes, as long as it's in `files-problem.txt`.
 

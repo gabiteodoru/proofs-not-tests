@@ -32,6 +32,7 @@
 files-infrastructure.txt  human required -
 CheckImplementation.lean  human required agent,judge,build
 CheckLakefile.lean        human required agent,judge,build
+CheckBuild.lean           human required agent,build
 lean/lean-toolchain      human required agent,judge,build
 audit.sh                  human required -
 run_agent.sh              human required -
@@ -45,3 +46,4 @@ sandbox_tests.sh          human none     -
 files_tests.sh            human none     -
 allowlist_tests.sh        human none     -
 lakefile_tests.sh         human none     -
+buildcheck_tests.sh       human none     -

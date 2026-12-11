@@ -9,9 +9,11 @@
 #   if any frozen file differs from HEAD or a tracked file isn't listed, and
 #   it checks the implementation file with CheckImplementation.lean before
 #   building it, so no agent code runs during the build and the library gets
-#   the definition the audit judged. It still runs inside srt with
-#   sandbox/judge.json (in case the check has a gap); only the two outputs are
-#   copied out.
+#   the definition the audit judged. After the Lean build, CheckBuild.lean
+#   checks the compiler's records for the implementation, a second layer in
+#   case the first check has a gap that runs no code. It still runs inside srt
+#   with sandbox/judge.json (in case the checks have a gap); only the two
+#   outputs are copied out.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -36,7 +38,10 @@ build_tree build "$WORK/t" "$AGENT"
 #    (before anything is built).
 # 1. Lean -> C. Builds only the export wrapper and the implementation it
 #    imports: the library needs nothing else, and the proofs are checked by
-#    audit.sh.
+#    audit.sh. Then CheckBuild.lean reads the built implementation's records
+#    (kernel constants, compiled code, compiler attributes) and stops the
+#    build unless they belong to its own declarations in the forms Lean makes
+#    (notes/post-build-check.md).
 # 2. C -> objects. The generated Lean C compiles with leanc (Lean's bundled
 #    clang); the shim needs libc headers that leanc's sysroot lacks, so gcc.
 # 3. Link. The stock static runtime (libleanrt.a) can't go into a shared
@@ -51,6 +56,7 @@ lean --run ../CheckImplementation.lean Implementation.lean
 P=$(lean --print-prefix)
 mkdir -p ../build
 lake build Toy.Export:c
+lean --run ../CheckBuild.lean
 leanc -c -fPIC -O2 .lake/build/ir/Implementation.c -o ../build/Implementation.o
 leanc -c -fPIC -O2 .lake/build/ir/Toy/Export.c -o ../build/Export.o
 cd ..
