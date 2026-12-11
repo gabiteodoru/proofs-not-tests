@@ -32,7 +32,7 @@ Agreed with the user, Dec 3 (fifteenth session). Replaces step 8's to-do list in
 2. **srt profiles** in `sandbox/` (frozen, audit: required):
    - agent: writes its area and its own Claude config folder; network: the API only; reads of `/home` denied except the repo, `~/.elan` and the Claude install;
    - judge: no network; writes its temp folder only.
-3. **`audit.sh`:** arguments: the audited hash (dropped Dec 4: HEAD, see Decisions) and where the agent's files are. `git archive` the audited commit, copy in the two files, run the comparator and `CheckChallenge.lean` under the judge profile.
+3. **`audit.sh`:** arguments: the audited hash (dropped Dec 4: HEAD, see Decisions) and where the agent's files are. `git archive` the audited commit, copy in the two files, run the comparator and `CheckChallenge.lean` under the judge profile. (Since Dec 6: `CheckChallenge.lean` is deleted; see Progress, step 2–5's first result.)
 4. **`build.sh`:** builds from the same tree under the judge profile; copies out only `build/libtoy.so`.
 5. **Agent launcher** (`run_agent.sh`): Claude Code under the agent profile, session logged. Open: how it logs in (API key or separate login; it can read either); whether it can run the comparator inside its sandbox for its own feedback (depends on the nested-bwrap test; its run is not the verdict).
 6. **Attacks:** the frozen-file attacks go. New sandbox tests, runnable now (no agent code needed): from inside the agent profile, try to write `audit.sh`, write `.git`, commit, push, reach another domain, read `~/.ssh` and `~/.claude`; each must be denied. Solution and implementation attacks stay for procedure step 9.
