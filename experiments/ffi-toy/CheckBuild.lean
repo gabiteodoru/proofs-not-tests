@@ -10,7 +10,7 @@ Usage, from the folder holding the problem's Lean project, after
 Exit 0 and `ok` if the built module `Implementation` passes; exit 1 and every
 reason it fails otherwise. It must run on the Lean version the module was built
 with: `build.sh` fixes it to the pinned release and checks it (`LEAN_PIN` in
-`sandbox/common.sh`). `audit.sh` doesn't run it (`notes/post-build-check.md`,
+`sandbox/common.sh`). `judge.sh` doesn't run it (`notes/post-build-check.md`,
 "Where it runs").
 
 Why it exists: Lean's compiler doesn't compile the definitions the kernel

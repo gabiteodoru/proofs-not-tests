@@ -5,7 +5,7 @@ open Lean Lake Toml
 # The allowlist for the problem's Lake configuration (DRAFT, Dec 10, 2026; not yet audited)
 
 Usage: `lean --run CheckLakefile.lean [DIR]` (DIR defaults to the current
-folder; `audit.sh` and `build.sh` run it in the tree's `lean/`). Exit 0 and
+folder; `judge.sh` and `build.sh` run it in the tree's `lean/`). Exit 0 and
 `ok` if DIR's Lake configuration passes; exit 1 and the first reason it fails
 otherwise.
 

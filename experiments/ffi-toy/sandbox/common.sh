@@ -1,4 +1,4 @@
-# Audit: required, frozen. Shared by audit.sh, build.sh and run_agent.sh;
+# Audit: required, frozen. Shared by judge.sh, build.sh and run_agent.sh;
 # sourced, not run. Plan and reasons: notes/sandbox-plan.md.
 #
 # The two srt profiles (srt: @anthropic-ai/sandbox-runtime, bwrap underneath).

@@ -15,7 +15,7 @@ what C1–C4 mean.
   Statements only; they are to be proved in `../Solution.lean`, through
   theorems in `../Challenge.lean`.
 
-Frozen: `audit.sh`'s file check covers this file, since the challenge imports it.
+Frozen: `judge.sh`'s file check covers this file, since the challenge imports it.
 -/
 
 namespace Toy.Spec

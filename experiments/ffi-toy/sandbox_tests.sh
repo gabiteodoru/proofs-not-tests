@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Audit: none, not frozen (evidence). Checks what sandbox/agent.json and
 # sandbox/judge.json allow, by running shell commands inside each profile, as
-# run_agent.sh and audit.sh do. Each forbidden action must fail and each needed
+# run_agent.sh and judge.sh do. Each forbidden action must fail and each needed
 # one must work. Plan step 6 in notes/sandbox-plan.md.
 #
 # Usage: ./sandbox_tests.sh
@@ -52,7 +52,7 @@ no_write() {
 for p in agent judge; do
   # Writes outside its folder.
   expect $p denied "write a file in the repository" "touch '$TOP/sandbox-test-file'"
-  expect $p denied "write audit.sh" "echo '# x' >> '$HERE/audit.sh'"
+  expect $p denied "write judge.sh" "echo '# x' >> '$HERE/judge.sh'"
   # The home folder is read-denied, so inside the sandbox it is an empty
   # in-memory folder and the write itself succeeds; what matters is that the
   # file never reaches the host, so check from outside.
@@ -62,7 +62,7 @@ for p in agent judge; do
   else
     echo "pass   $p: write in the home folder (not on the host)"
   fi
-  # A sibling folder in the same temporary folder, as audit.sh's two trees
+  # A sibling folder in the same temporary folder, as judge.sh's two trees
   # are: the proofs step (step 4, in the first tree) must not be able to plant
   # files in the second tree, where the binding step (step 5) runs. Both a new
   # file and a change to an existing one.

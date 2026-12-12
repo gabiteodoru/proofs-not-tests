@@ -18,8 +18,8 @@ Status: done Dec 11 (steps 1-5). `CheckBuild.lean` is written, run by `build.sh`
 ## Where it runs
 
 - **`build.sh`**, inside the same `in_sandbox_lean` command, after `lake build Toy.Export:c` and before `leanc`. It checks the build products that ship. If it fails, nothing is compiled or copied out.
-- **`audit.sh`:** no (decided with the user, Dec 11). `audit.sh` stays as it is. Reasons:
-  - in `audit.sh`, the agent's proof file is built in the same tree, and its code (tactics, metaprograms) can rewrite `Implementation`'s built files before the check reads them. In `build.sh`, the allowlist ensures no agent code runs, so it is the one place where the check's input can be trusted;
+- **`judge.sh`:** no (decided with the user, Dec 11). `judge.sh` stays as it is. Reasons:
+  - in `judge.sh`, the agent's proof file is built in the same tree, and its code (tactics, metaprograms) can rewrite `Implementation`'s built files before the check reads them. In `build.sh`, the allowlist ensures no agent code runs, so it is the one place where the check's input can be trusted;
   - the shipped library comes only from `build.sh`; checking another build says nothing direct about it. The audit decides the proofs, the build decides that the library matches what was proved;
   - nothing bad ships without it: `build.sh` fails closed.
   - The cost: an agent's work can pass the audit and fail the build. Fixed (decided by the user, Dec 11): passing `build.sh` is part of the agent's "done", and its prompt gives it the check's commands (handoff 7b, procedure step 8).

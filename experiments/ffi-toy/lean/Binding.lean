@@ -15,7 +15,7 @@ the statement uses, `Toy.categorizeFFI` and everything its body uses included,
 to be identical in the solution and here. So the proofs are about the body
 compiled into the library Python loads.
 
-Building this file runs no agent code only because `audit.sh` first checks the
+Building this file runs no agent code only because `judge.sh` first checks the
 implementation file with `../CheckImplementation.lean`. Names are written with
 `_root_`, so no declaration in the implementation can shadow them. One theorem
 is enough: all four claims are about the same constant.

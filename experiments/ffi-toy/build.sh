@@ -3,13 +3,13 @@
 # and build/test_shim (a C driver for valgrind).
 #
 # Usage: ./build.sh AGENT_DIR
-#   AGENT_DIR as for audit.sh. The build uses the file lists' entries for the
+#   AGENT_DIR as for judge.sh. The build uses the file lists' entries for the
 #   "build" tree: the human ones from this folder, the agent ones from
-#   AGENT_DIR, the same agent files the audit judges. Like audit.sh, it stops
+#   AGENT_DIR, the same agent files the audit judges. Like judge.sh, it stops
 #   if any frozen file differs from HEAD or a tracked file isn't listed, and
 #   it checks the implementation file with CheckImplementation.lean before
 #   building it, so no agent code runs during the build and the library gets
-#   the definition the audit judged. After the Lean build, CheckBuild.lean
+#   the definition judge.sh judged. After the Lean build, CheckBuild.lean
 #   checks the compiler's records for the implementation, a second layer in
 #   case the first check has a gap that runs no code. It still runs inside srt
 #   with sandbox/judge.json (in case the checks have a gap); only the two
@@ -38,7 +38,7 @@ build_tree build "$WORK/t" "$AGENT"
 #    (before anything is built).
 # 1. Lean -> C. Builds only the export wrapper and the implementation it
 #    imports: the library needs nothing else, and the proofs are checked by
-#    audit.sh. Then CheckBuild.lean reads the built implementation's records
+#    judge.sh. Then CheckBuild.lean reads the built implementation's records
 #    (kernel constants, compiled code, compiler attributes) and stops the
 #    build unless they belong to its own declarations in the forms Lean makes
 #    (notes/post-build-check.md).

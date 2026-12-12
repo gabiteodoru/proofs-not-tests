@@ -4,13 +4,13 @@
 #
 # Usage: ./run_agent.sh RUN_DIR [CLAUDE_ARGS...]
 #   The agent's copy holds the file lists' entries for the "agent" tree, from
-#   this folder (the agent entries as placeholders); like audit.sh, it stops
+#   this folder (the agent entries as placeholders); like judge.sh, it stops
 #   if any frozen file differs from HEAD, the audited commit, or a tracked
 #   file isn't listed.
 #   RUN_DIR       a new folder (it must not exist), outside this repository.
 #                 After the session it holds:
 #                   problem/        the agent's copy, all writable; judge it with
-#                                   ./audit.sh RUN_DIR/problem, from the same commit
+#                                   ./judge.sh RUN_DIR/problem, from the same commit
 #                   claude-config/  the agent's own Claude Code config folder,
 #                                   with the session transcripts (the log)
 #   CLAUDE_ARGS   passed on to Claude Code (e.g. a prompt).
@@ -64,7 +64,7 @@ in_sandbox "$HERE/sandbox/agent.json" "$RUN" \
 echo "claude code exited with $STATUS"
 
 # Evidence, not verdict: files the agent added, changed or removed outside its
-# own (build output excluded). The verdict ignores them (audit.sh, step 2).
+# own (build output excluded). The verdict ignores them (judge.sh, step 2).
 # .audited is the agent's tree with the agent's files taken from its copy, so
 # only changes outside them differ.
 ( build_tree agent "$RUN/.audited" "$RUN/problem" ) \

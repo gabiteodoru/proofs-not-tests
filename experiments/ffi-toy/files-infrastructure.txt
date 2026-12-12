@@ -18,7 +18,7 @@
 #   TREES  the trees that get the entry, comma-separated, or "-" for none:
 #            agent  the agent's copy (run_agent.sh); agent entries come from
 #                   this folder, as placeholders;
-#            judge  the two trees audit.sh judges;
+#            judge  the two trees judge.sh judges;
 #            build  the tree build.sh builds the library in.
 # An entry is frozen when its OWNER is human and its AUDIT isn't none or its
 # TREES isn't "-". The scripts stop unless both lists are files in HEAD that
@@ -35,7 +35,7 @@ CheckImplementation.lean  human required agent,judge,build
 CheckLakefile.lean        human required agent,judge,build
 CheckBuild.lean           human required agent,build
 lean/lean-toolchain       human required agent,judge,build
-audit.sh                  human required -
+judge.sh                  human required -
 run_agent.sh              human required -
 sandbox/common.sh         human required -
 sandbox/judge.json        human required -

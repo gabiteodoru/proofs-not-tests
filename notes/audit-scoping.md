@@ -8,7 +8,7 @@
 - It isn't specific to LLMs. A manager or a team code review could always have audited only a subset of the code, *knowing* that the rest can't break the property. That is different from skimming, which everyone does: skimming says "this looks right" and can still hide a bug. Skimming saves time across a codebase, but it is a probabilistic process; a justified split is not.
 - In this repo the split already exists, but only as a supporting part of the proof argument:
   - the three words "proven, trusted, out of scope": handoff section 6, "Why proofs rather than tests";
-  - the toy's files sorted by those words, and `audit.sh`'s frozen file list: `experiments/ffi-toy/README.md`, "What is proven, trusted, or out of scope";
+  - the toy's files sorted by those words, and `judge.sh`'s frozen file list: `experiments/ffi-toy/README.md`, "What is proven, trusted, or out of scope";
   - making the reference implementation's audit optional: commit `ee537f5`.
 - **The label itself is a claim that can be wrong.** "This file can be skipped" needs an argument, as a TCB does. For the toy, the argument is "Scope of the guarantee" in handoff section 6: only the glue is trusted on the host side, and the glue holds nothing else.
 - **Possibly three labels, not two** (to decide): must-read (the spec, the glue, the shim); audit-optional (in the repo and useful, but no claim depends on it: `categorize_ref.py`, `SPEC-NOTES.md`); out of scope (no claim at all: `expenses.py`).

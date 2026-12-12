@@ -90,7 +90,7 @@ expect "problem list edited, not committed" stop "uncommitted changes to frozen 
 expect "problem list deleted, not committed" stop "uncommitted changes to frozen files" "rm files-problem.txt"
 expect "problem list not in HEAD, still on disk" stop "not a file in HEAD: files-problem.txt" "git rm -q --cached files-problem.txt && commit"
 expect "required file not in HEAD, still on disk" stop "not a file in HEAD: boundary.py" "git rm -q --cached boundary.py && commit"
-expect "required infrastructure file not in HEAD" stop "not a file in HEAD: audit.sh" "git rm -q --cached audit.sh && commit"
+expect "required infrastructure file not in HEAD" stop "not a file in HEAD: judge.sh" "git rm -q --cached judge.sh && commit"
 expect "a file listed as a dir" stop "not a dir in HEAD: SPEC.md" "sed -i 's|^SPEC.md |SPEC.md/ |' files-problem.txt && commit -a"
 
 # Coverage.
@@ -107,7 +107,7 @@ lines() { git -C "$T" show "$BASE:./$1" | wc -l; }   # in the test commit, not a
 n_problem=$(($(lines files-problem.txt) + 1)); n_infra=$(($(lines files-infrastructure.txt) + 1))
 bad "line number"              "files-problem.txt line $n_problem: not four columns"        "x.txt human none"
 bad_infra "line number"        "files-infrastructure.txt line $n_infra: not four columns"   "x.txt human none"
-bad "in both lists"            "files-problem.txt line $n_problem: path listed twice"       "audit.sh human required -"
+bad "in both lists"            "files-problem.txt line $n_problem: path listed twice"       "judge.sh human required -"
 # The infrastructure list is read first, so the problem list's SPEC.md line is the second.
 n_spec=$(git -C "$T" show "$BASE:./files-problem.txt" | grep -n '^SPEC.md ' | cut -d: -f1)
 bad_infra "in both lists"      "files-problem.txt line $n_spec: path listed twice"          "SPEC.md human required agent"

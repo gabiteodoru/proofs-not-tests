@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Audit: required, frozen. The proof audit of the problem in this folder, laid
-# out as README-infrastructure.md says ("Problem layout").
+# Audit: required, frozen. The judge: the verdict on the agent's files for the
+# problem in this folder, laid out as README-infrastructure.md says
+# ("Problem layout").
 #
-# Usage: ./audit.sh AGENT_DIR [--paranoid]
+# Usage: ./judge.sh AGENT_DIR [--paranoid]
 #   AGENT_DIR     a copy of this folder holding the agent's files (the agent
 #                 entries in the file lists). Nothing else is read from it. "."
 #                 judges this folder's own agent files.
@@ -79,4 +80,4 @@ echo "== lake comparator --config comparator-binding.json"
 in_sandbox_lean "$HERE/sandbox/judge.json" "$WORK/b" \
   "cd lean && lake comparator --config comparator-binding.json"
 
-echo "AUDIT PASSED ($MODE)"
+echo "JUDGE PASSED ($MODE)"

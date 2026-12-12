@@ -7,8 +7,8 @@ open Lean Parser
 Usage, from the folder holding the problem's Lean project:
   `lean --run ../CheckImplementation.lean FILE [IMPORT ...]`
 FILE is the agent's implementation file; each IMPORT is a module FILE may
-import (`audit.sh` and `build.sh` allow none). It must run on the Lean version
-FILE is built with: `audit.sh` and `build.sh` fix it to the pinned release and
+import (`judge.sh` and `build.sh` allow none). It must run on the Lean version
+FILE is built with: `judge.sh` and `build.sh` fix it to the pinned release and
 check it (`LEAN_PIN` in `sandbox/common.sh`). Exit 0 and `ok` if FILE passes; exit 1 and the
 first reason it fails otherwise.
 

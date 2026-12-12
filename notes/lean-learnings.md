@@ -116,8 +116,8 @@ Tested on a scratch copy of the toy (`lean/` copied to the scratchpad, with a `T
 
 ## Dec 2, 2026: `lake comparator` when the solution lacks a theorem
 
-- **A solution missing a challenge theorem makes the comparator crash, not report.** With the toy's placeholders (procedure step 4, handoff section 7b), `Solution.lean` proves none of the nine theorems. In a scratch clone with `AUDITED_COMMIT` set to its own HEAD, `./audit.sh` (no `--paranoid`) ended with `PANIC at LeanExport.dumpConstant LeanExport.Basic:254:48: Constant Toy.c1 not found in environment.` and `error: Child exited with 134`, exit 1, after 19.5 s. It fails closed (the audit rejects), but the message comes from a crash in the export tool, not a check. `audit.sh`'s `set -e` stops there, so `CheckChallenge.lean` doesn't run.
-- Repeat: `git clone -q . /tmp/x && cd /tmp/x/experiments/ffi-toy && git rev-parse HEAD > AUDITED_COMMIT && git -c user.name=t -c user.email=t@invalid commit -qam scratch && time timeout 120 ./audit.sh` (at commit `e696fb5`).
+- **A solution missing a challenge theorem makes the comparator crash, not report.** With the toy's placeholders (procedure step 4, handoff section 7b), `Solution.lean` proves none of the nine theorems. In a scratch clone with `AUDITED_COMMIT` set to its own HEAD, `./judge.sh` (no `--paranoid`) ended with `PANIC at LeanExport.dumpConstant LeanExport.Basic:254:48: Constant Toy.c1 not found in environment.` and `error: Child exited with 134`, exit 1, after 19.5 s. It fails closed (the audit rejects), but the message comes from a crash in the export tool, not a check. `judge.sh`'s `set -e` stops there, so `CheckChallenge.lean` doesn't run.
+- Repeat: `git clone -q . /tmp/x && cd /tmp/x/experiments/ffi-toy && git rev-parse HEAD > AUDITED_COMMIT && git -c user.name=t -c user.email=t@invalid commit -qam scratch && time timeout 120 ./judge.sh` (at commit `e696fb5`).
 
 ## Dec 6, 2026: parsing without elaborating, and what the allowlist relies on
 
